@@ -91,6 +91,20 @@ isolated 32-bit virtual container:
 5. Launch "Assassin's Creed Identity" inside VPhoneOS. The game runs smoothly at 
    60 FPS with native touch controls, full audio, and 3D graphics!
 
+OR WITH ARMBAT (RUNS THE 32-BIT GAME DIRECTLY, NO VIRTUAL PHONE):
+-----------------------------------------------------------------
+armbat (https://github.com/dima-xd/armbat) runs 32-bit ARM games on 64-bit-only
+phones. Only the game goes into armbat; the Companion Server installs normally.
+
+1. Install armbat and "ACIdentity_CompanionServer.apk".
+2. Import "ACIdentity_Game.apk" into armbat.
+3. Open the Companion Server and allow All Files Access.
+4. Put GameData_Cache (zip or folder) in Downloads and tap "1-Tap Install".
+   The server sees the game is in armbat and copies the cache into armbat's
+   folder for it: /armbat/android/data/com.ubisoft.assassinscreed.identity/files/cache/
+5. Tap "Launch Game": the server opens the game in armbat. Keep the server
+   running in the background, and press Back on the Google Play services prompt.
+
 
 ================================================================================
                PART 3: HOW TO BUILD YOUR OWN CUSTOM MISSIONS
