@@ -487,7 +487,11 @@ class MainActivity : FlutterActivity() {
                         result.error("SHARE_ERROR", e.message, null)
                     }
                 }
-                "getCacheStatus" -> {
+                // The Downloads scan below lists and checks every entry it finds, which
+                // takes minutes without All Files Access. On the main thread it blocks the
+                // first frame and the asset loads the server start waits on, so it runs
+                // here and only the reply goes back to the main thread.
+                "getCacheStatus" -> thread(name = "CacheStatus") {
                     try {
                         val forceScan = call.argument<Boolean>("forceScan") ?: false
                         val ownFiles = if (ownCacheDir.exists()) ownCacheDir.listFiles()?.filter { !it.name.startsWith(".") && it.isFile && it.length() > 0 } ?: emptyList() else emptyList()
@@ -520,7 +524,7 @@ class MainActivity : FlutterActivity() {
                             true
                         }
 
-                        result.success(mapOf(
+                        val status = mapOf(
                             "installed" to installed,
                             "fileCount" to effectiveCount,
                             "gameFileCount" to gameFiles.size,
@@ -531,9 +535,10 @@ class MainActivity : FlutterActivity() {
                             "canWrite" to canWrite,
                             "autoDetected" to autoDetected,
                             "hasManageStorage" to hasManageStorage
-                        ))
+                        )
+                        runOnUiThread { result.success(status) }
                     } catch (e: Exception) {
-                        result.error("CACHE_STATUS_ERROR", e.message, null)
+                        runOnUiThread { result.error("CACHE_STATUS_ERROR", e.message, null) }
                     }
                 }
                 "checkManageStoragePermission" -> {
