@@ -168,6 +168,10 @@ If you get **"App not installed"** on modern flagship devices like Google Pixel 
   2. Open VPhoneOS (runs as a normal app; provides a lightweight 32-bit container with 3D GPU acceleration).
   3. Tap **Import / File Transfer**, select `ACIdentity_CompanionServer.apk`, `ACIdentity_Game.apk`, and `GameData_Cache.zip`.
   4. Launch the companion server inside the container, 1-tap install the cache, and play smoothly at 60 FPS!
+* **Or with [armbat](https://github.com/dima-xd/armbat)**, which runs the 32-bit game directly (only the game goes into armbat; the Companion Server installs normally):
+  1. Install armbat and `ACIdentity_CompanionServer.apk`, then import `ACIdentity_Game.apk` into armbat.
+  2. Open the server, allow **All Files Access**, and tap **⚡ 1-Tap Install**. With the game in armbat, the cache goes to armbat's folder for it (`/armbat/android/data/com.ubisoft.assassinscreed.identity/files/cache/`).
+  3. Tap **Launch Game**: the server opens the game in armbat. Press Back on the Google Play services prompt.
 
 ---
 

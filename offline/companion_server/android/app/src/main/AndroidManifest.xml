@@ -50,6 +50,8 @@
     </application>
     <queries>
         <package android:name="com.ubisoft.assassinscreed.identity" />
+        <package android:name="dev.armbat" />
+        <package android:name="dev.armbat.debug" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

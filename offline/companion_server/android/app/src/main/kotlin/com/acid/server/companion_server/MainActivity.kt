@@ -39,8 +39,27 @@ class MainActivity : FlutterActivity() {
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var methodChannel: MethodChannel? = null
 
-    private val gameFilesDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.ubisoft.assassinscreed.identity/files")
-    private val gameCacheDir = File(Environment.getExternalStorageDirectory(), "Android/data/com.ubisoft.assassinscreed.identity/files/cache")
+    // A 64-bit-only phone cannot install the game; it runs inside armbat, which
+    // keeps the game's files under armbat/android/data instead of Android/data.
+    private val armbatPackage by lazy {
+        listOf("dev.armbat", "dev.armbat.debug").firstOrNull { isInstalled(it) }
+    }
+    private val gameRunsInArmbat by lazy {
+        !isInstalled("com.ubisoft.assassinscreed.identity") && armbatPackage != null
+    }
+    private val gameFilesDir by lazy {
+        val root = if (gameRunsInArmbat) "armbat/android/data" else "Android/data"
+        File(Environment.getExternalStorageDirectory(), "$root/com.ubisoft.assassinscreed.identity/files")
+    }
+    private val gameCacheDir by lazy { File(gameFilesDir, "cache") }
+
+    private fun isInstalled(packageName: String) = try {
+        packageManager.getPackageInfo(packageName, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
     private val ownFilesDir by lazy { getExternalFilesDir(null) ?: filesDir }
     private val ownCacheDir by lazy { File(ownFilesDir, "cache") }
     private val sharedDir = File(Environment.getExternalStorageDirectory(), "ACIdentity")
@@ -147,9 +166,19 @@ class MainActivity : FlutterActivity() {
                 "openGame" -> {
                     try {
                         val fallback = packageManager.getLaunchIntentForPackage("com.ubisoft.assassinscreed.identity")
+                        val armbat = if (gameRunsInArmbat) armbatPackage?.let { packageManager.getLaunchIntentForPackage(it) } else null
                         if (fallback != null) {
                             fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                             startActivity(fallback)
+                            result.success(true)
+                        } else if (armbat != null) {
+                            // armbat starts the game from its library when the package is
+                            // named in this extra, as its home-screen shortcuts do. Clear-top
+                            // with single-top hands it to an armbat that is already open;
+                            // bringing that task forward alone would drop the extra.
+                            armbat.putExtra("launch", "com.ubisoft.assassinscreed.identity")
+                            armbat.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            startActivity(armbat)
                             result.success(true)
                         } else {
                             val launchIntent = Intent(Intent.ACTION_MAIN).apply {
@@ -172,7 +201,7 @@ class MainActivity : FlutterActivity() {
                         packageManager.getPackageInfo("com.ubisoft.assassinscreed.identity", 0)
                         result.success(true)
                     } catch (e: Exception) {
-                        result.success(false)
+                        result.success(gameRunsInArmbat)
                     }
                 }
                 "deleteGameLocalStorage" -> {
@@ -1236,7 +1265,7 @@ class MainActivity : FlutterActivity() {
 
     private fun tryRootFallback(sourcePath: String, isZip: Boolean): Boolean {
         return try {
-            val targetPath = "/sdcard/Android/data/com.ubisoft.assassinscreed.identity/files/cache"
+            val targetPath = gameCacheDir.absolutePath
             val cmd = if (isZip) {
                 "mkdir -p $targetPath && unzip -o -j \"$sourcePath\" -d $targetPath && chmod -R 777 $targetPath"
             } else {
