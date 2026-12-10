@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "/Users/chinmaya/Documents/Projects/Own/AC Identity/offline/AcierOfflineServer/AcierOfflineServer.csproj": {}
+    "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/offline/AcierOfflineServer/AcierOfflineServer.csproj": {}
   },
   "projects": {
-    "/Users/chinmaya/Documents/Projects/Own/AC Identity/offline/AcierOfflineServer/AcierOfflineServer.csproj": {
+    "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/offline/AcierOfflineServer/AcierOfflineServer.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "/Users/chinmaya/Documents/Projects/Own/AC Identity/offline/AcierOfflineServer/AcierOfflineServer.csproj",
+        "projectUniqueName": "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/offline/AcierOfflineServer/AcierOfflineServer.csproj",
         "projectName": "AcierOfflineServer",
-        "projectPath": "/Users/chinmaya/Documents/Projects/Own/AC Identity/offline/AcierOfflineServer/AcierOfflineServer.csproj",
+        "projectPath": "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/offline/AcierOfflineServer/AcierOfflineServer.csproj",
         "packagesPath": "/Users/chinmaya/.nuget/packages/",
-        "outputPath": "/Users/chinmaya/Documents/Projects/Own/AC Identity/offline/AcierOfflineServer/obj/",
+        "outputPath": "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/offline/AcierOfflineServer/obj/",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "/Users/chinmaya/.nuget/NuGet/NuGet.Config"

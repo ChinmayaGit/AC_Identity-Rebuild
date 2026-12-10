@@ -9,7 +9,7 @@ A comprehensive preservation and offline emulation project for **Assassin's Cree
 The following major roadmap milestones are currently pending and under active planning / progress:
 
 - [ ] **iOS / Mac build** *(considering standalone Windows / Linux builds as well)*
-- [ ] **64-bit processor converter / translator** so it can run directly on pure 64-bit devices (Google Pixel 7/8/9, Snapdragon 8 Gen 3/4) without VM containers
+- [x] **64-bit processor converter / translator** so it can run directly on pure 64-bit devices (Google Pixel 7/8/9, Snapdragon 8 Gen 3/4) without VM containers. **Done with [armbat](https://github.com/dima-xd/armbat.git)**; see [64-Bit-Only Phones (armbat)](#64-bit-only-phones-armbat)
 - [ ] **Fix & improve custom mission script** (need some improvement, currently in progress)
 - [ ] **Create Ubisoft community campaign / petition** so they can officially relaunch or remaster the game
 
@@ -82,6 +82,7 @@ The following major roadmap milestones are currently pending and under active pl
    - [Custom Mission Creator & Uploader](#custom-mission-creator--uploader)
 7. [Installation & Setup](#installation--setup)
    - [Single-Device Offline Play (Recommended)](#single-device-offline-play-recommended)
+   - [64-Bit-Only Phones (armbat)](#64-bit-only-phones-armbat)
    - [PC Host Mode (Alternative)](#pc-host-mode-alternative)
 8. [Custom Missions & Level Creation](#custom-missions--level-creation)
 
@@ -235,6 +236,25 @@ Accessible via the **"Missions & Unlocks"** button:
    - Open **AC Identity Server**. Ensure the status shows `SERVER RUNNING` (green).
    - Tap **"Open Assassin's Creed Identity"**.
    - Enjoy the full offline campaign!
+
+### 64-Bit-Only Phones (armbat)
+
+If the game won't install (**"App not installed"** or `INSTALL_FAILED_NO_MATCHING_ABIS`), your phone only runs 64-bit apps. That's Pixel 7 and newer, and phones with a Snapdragon 8 Gen 3/4. The game is a 32-bit app, so it runs inside **armbat**, an app that runs 32-bit games on 64-bit-only phones. No virtual phone is needed.
+
+> ### 👉 armbat: **https://github.com/dima-xd/armbat.git**
+>
+> Use the armbat build in the **ACIdentity_64bit_armbat** package (`armbat_0.2.0-acid.apk`). It's the official v0.2.0 plus armbat's own commit `2a3b3d3`, which Unity 5 needs to draw animated characters. Without that commit, characters draw wrongly. Once armbat publishes a release newer than v0.2.0, that release should work too.
+
+Needs **Android 12 or newer**. Tested on a Pixel 8a (Android 17).
+
+1. **Install** `armbat_0.2.0-acid.apk` and `ACIdentity_CompanionServer.apk` normally. If you already have the official armbat, uninstall it first: it's signed with a different key.
+2. **Add only the game to armbat**: import `ACIdentity_Game.apk` in armbat. The server must **not** go into armbat.
+3. **Install the cache**: put `GameData_Cache.zip` in the phone's Download folder, open **AC Identity Server**, allow **All Files Access** and tap **⚡ 1-Tap Install**. The server sees the game is in armbat and copies the cache to `/sdcard/armbat/android/data/com.ubisoft.assassinscreed.identity/files/cache/`.
+4. **Play**: tap **Launch Game**; the server opens the game in armbat. Press **Back** on the Google Play Games popup.
+
+**To reduce lag:** long-press the game in armbat → **Settings** → **Screen size: 720** and **Refresh rate: 60 Hz**. In armbat's main settings, turn **Widescreen** and **Post-processing** off. Set the game's graphics to **Low**. Don't play while charging: the phone gets hot and slows down.
+
+**Don't update armbat** when it offers an update. Tap **LATER**: the official release doesn't have the graphics fix.
 
 ---
 

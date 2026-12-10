@@ -8,16 +8,16 @@
     "net10.0": []
   },
   "packageFolders": {
-    "/var/folders/w2/lpqdmmhx3fs_vhmty3pfj5bw0000gn/T/cursor-sandbox-cache/546c6537cadf10870f8b003cfca1aed2/nuget": {}
+    "/Users/chinmaya/.nuget/packages/": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/Users/chinmaya/Documents/Projects/Own/AC Identity/work/loadtest/Load.csproj",
+      "projectUniqueName": "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/work/loadtest/Load.csproj",
       "projectName": "Load",
-      "projectPath": "/Users/chinmaya/Documents/Projects/Own/AC Identity/work/loadtest/Load.csproj",
-      "packagesPath": "/var/folders/w2/lpqdmmhx3fs_vhmty3pfj5bw0000gn/T/cursor-sandbox-cache/546c6537cadf10870f8b003cfca1aed2/nuget",
-      "outputPath": "/Users/chinmaya/Documents/Projects/Own/AC Identity/work/loadtest/obj/",
+      "projectPath": "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/work/loadtest/Load.csproj",
+      "packagesPath": "/Users/chinmaya/.nuget/packages/",
+      "outputPath": "/Users/chinmaya/Documents/Projects/Own/AC_Identity-Rebuild/work/loadtest/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "/Users/chinmaya/.nuget/NuGet/NuGet.Config"
