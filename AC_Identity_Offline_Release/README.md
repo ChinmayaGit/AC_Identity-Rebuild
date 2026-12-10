@@ -172,10 +172,16 @@ If you get **"App not installed"** on modern flagship devices like Google Pixel 
 
   > ### 👉 **https://github.com/dima-xd/armbat.git**
   >
-  > Use the armbat build that comes with the 64-bit package (`armbat_0.2.0-acid.apk`). The official v0.2.0 release draws animated characters wrongly in this game: the fix (commit `2a3b3d3`) is only in armbat's source so far. Once armbat publishes a release newer than v0.2.0, that release should work too.
+  > **Use the armbat NIGHTLY version**, not the v0.2.0 release:
+  > - **Download:** https://github.com/dima-xd/armbat/releases/tag/nightly (`armbat-latest.apk`)
+  > - **Or, in armbat:** Settings → **Updates** → **Update channel** → **Nightly**, then **Check for updates**.
+  >
+  > The v0.2.0 release draws characters wrongly in this game, and its Google Play popup can crash the game. The nightly (0.2.1, build `569da39` or newer) fixes both.
+  >
+  > **Fallback:** if a future nightly breaks the game, uninstall it and use `armbat_0.2.0-acid.apk` from the 64-bit package. That's v0.2.0 plus only the graphics fix.
 
   Only the game goes into armbat; the Companion Server installs normally:
-  1. Install armbat and `ACIdentity_CompanionServer.apk`, then import `ACIdentity_Game.apk` into armbat.
+  1. Install armbat nightly and `ACIdentity_CompanionServer.apk`, then import `ACIdentity_Game.apk` into armbat.
   2. Open the server, allow **All Files Access**, and tap **⚡ 1-Tap Install**. With the game in armbat, the cache goes to armbat's folder for it (`/armbat/android/data/com.ubisoft.assassinscreed.identity/files/cache/`).
   3. Tap **Launch Game**: the server opens the game in armbat. Press Back on the Google Play services prompt.
 

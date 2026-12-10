@@ -243,18 +243,24 @@ If the game won't install (**"App not installed"** or `INSTALL_FAILED_NO_MATCHIN
 
 > ### 👉 armbat: **https://github.com/dima-xd/armbat.git**
 >
-> Use the armbat build in the **ACIdentity_64bit_armbat** package (`armbat_0.2.0-acid.apk`). It's the official v0.2.0 plus armbat's own commit `2a3b3d3`, which Unity 5 needs to draw animated characters. Without that commit, characters draw wrongly. Once armbat publishes a release newer than v0.2.0, that release should work too.
+> **Use the armbat NIGHTLY version**, not the v0.2.0 release:
+> - **Download:** https://github.com/dima-xd/armbat/releases/tag/nightly (`armbat-latest.apk`)
+> - **Or, in armbat:** Settings → **Updates** → **Update channel** → **Nightly**, then **Check for updates**.
+>
+> The v0.2.0 release is too old for this game: characters draw wrongly, because Unity 5 needs commit `2a3b3d3`, and the Google Play popup can crash the game (fixed in `9a3211e`). The nightly (0.2.1, build `569da39` or newer) has both fixes.
+>
+> **Fallback:** if a future nightly breaks the game, uninstall it and install `armbat_0.2.0-acid.apk` from the **ACIdentity_64bit_armbat** package. That's v0.2.0 plus only the graphics fix, tested on a Pixel 8a. It's signed with a different key, so Android won't install it over the official armbat.
 
-Needs **Android 12 or newer**. Tested on a Pixel 8a (Android 17).
+Needs **Android 12 or newer**.
 
-1. **Install** `armbat_0.2.0-acid.apk` and `ACIdentity_CompanionServer.apk` normally. If you already have the official armbat, uninstall it first: it's signed with a different key.
+1. **Install** armbat nightly and `ACIdentity_CompanionServer.apk` normally.
 2. **Add only the game to armbat**: import `ACIdentity_Game.apk` in armbat. The server must **not** go into armbat.
 3. **Install the cache**: put `GameData_Cache.zip` in the phone's Download folder, open **AC Identity Server**, allow **All Files Access** and tap **⚡ 1-Tap Install**. The server sees the game is in armbat and copies the cache to `/sdcard/armbat/android/data/com.ubisoft.assassinscreed.identity/files/cache/`.
 4. **Play**: tap **Launch Game**; the server opens the game in armbat. Press **Back** on the Google Play Games popup.
 
 **To reduce lag:** long-press the game in armbat → **Settings** → **Screen size: 720** and **Refresh rate: 60 Hz**. In armbat's main settings, turn **Widescreen** and **Post-processing** off. Set the game's graphics to **Low**. Don't play while charging: the phone gets hot and slows down.
 
-**Don't update armbat** when it offers an update. Tap **LATER**: the official release doesn't have the graphics fix.
+**Keep armbat on the Nightly channel.** If it offers to switch to or update to an older **Release** build (v0.2.0), tap **LATER**: that release doesn't have the fixes this game needs.
 
 ---
 
