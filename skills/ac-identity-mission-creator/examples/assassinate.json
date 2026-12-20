@@ -1,0 +1,68 @@
+{
+  "missionId": "shadows_over_the_signoria",
+  "title": "Shadows over the Signoria",
+  "briefing": "A Borgia spy has slipped into Florence under cover of night to pass stolen letters to Rome. Find him in the piazza and end his errand before he leaves.",
+  "objective": "Assassinate Borgia spy.",
+  "missionType": "assassinate",
+  "targetSlot": "both",
+  "region": "Firenze_Palazzo",
+  "mood": "Nighttime",
+  "scene": "Firenze_palazzo_nighttime",
+  "locationName": "Firenze",
+  "playerSpawn": {
+    "x": 6,
+    "y": 0.5,
+    "z": -6,
+    "rot": 0
+  },
+  "npcs": [
+    {
+      "name": "Borgia spy",
+      "character": "captain",
+      "guid": "ntt_bd49bc5f",
+      "role": "target",
+      "isTarget": true,
+      "x": 0,
+      "y": 0.5,
+      "z": 8,
+      "rot": 180
+    },
+    {
+      "name": "Bodyguard",
+      "character": "brute",
+      "guid": "ntt_6d68817b",
+      "role": "guard",
+      "isTarget": false,
+      "x": -3,
+      "y": 0.5,
+      "z": 11,
+      "rot": 180
+    },
+    {
+      "name": "Crossbowman",
+      "character": "crossbow",
+      "guid": "ntt_ed443896",
+      "role": "guard",
+      "isTarget": false,
+      "x": 3,
+      "y": 0.5,
+      "z": 11,
+      "rot": 180
+    },
+    {
+      "name": "Night watchman",
+      "character": "civilian_male",
+      "guid": "ntt_44fd8a65",
+      "role": "civilian",
+      "isTarget": false,
+      "x": 0,
+      "y": 0.5,
+      "z": -1,
+      "rot": 90
+    }
+  ],
+  "rewards": {
+    "coins": 800,
+    "xp": 1500
+  }
+}

@@ -437,6 +437,7 @@ class MainActivity : FlutterActivity() {
                         val instructionsMd = call.argument<String>("instructionsMd") ?: ""
                         val specMd = call.argument<String>("specMd") ?: ""
                         val sampleJson = call.argument<String>("sampleJson") ?: ""
+                        val builderHtml = call.argument<String>("builderHtml") ?: ""
 
                         val appDownloadDir = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "ACIdentity_Mission_Skill")
                         if (!appDownloadDir.exists()) appDownloadDir.mkdirs()
@@ -445,6 +446,7 @@ class MainActivity : FlutterActivity() {
                         File(appDownloadDir, "INSTRUCTIONS.md").writeText(instructionsMd)
                         File(appDownloadDir, "CUSTOM_MISSION_SPEC.md").writeText(specMd)
                         File(appDownloadDir, "sample_mission.json").writeText(sampleJson)
+                        if (builderHtml.isNotEmpty()) File(appDownloadDir, "mission_builder.html").writeText(builderHtml)
 
                         val pdfFile = File(appDownloadDir, "AC_IDENTITY_ASSETS_GUIDE.pdf")
                         generateAssetGuidePdf(pdfFile)
@@ -457,6 +459,7 @@ class MainActivity : FlutterActivity() {
                             File(publicDir, "INSTRUCTIONS.md").writeText(instructionsMd)
                             File(publicDir, "CUSTOM_MISSION_SPEC.md").writeText(specMd)
                             File(publicDir, "sample_mission.json").writeText(sampleJson)
+                            if (builderHtml.isNotEmpty()) File(publicDir, "mission_builder.html").writeText(builderHtml)
                             generateAssetGuidePdf(File(publicDir, "AC_IDENTITY_ASSETS_GUIDE.pdf"))
                             publicExported = true
                         } catch (_: Exception) {}
@@ -468,6 +471,7 @@ class MainActivity : FlutterActivity() {
                             File(sharedSkillDir, "INSTRUCTIONS.md").writeText(instructionsMd)
                             File(sharedSkillDir, "CUSTOM_MISSION_SPEC.md").writeText(specMd)
                             File(sharedSkillDir, "sample_mission.json").writeText(sampleJson)
+                            if (builderHtml.isNotEmpty()) File(sharedSkillDir, "mission_builder.html").writeText(builderHtml)
                             generateAssetGuidePdf(File(sharedSkillDir, "AC_IDENTITY_ASSETS_GUIDE.pdf"))
                         } catch (_: Exception) {}
 
@@ -481,6 +485,7 @@ class MainActivity : FlutterActivity() {
                                 "INSTRUCTIONS.md",
                                 "CUSTOM_MISSION_SPEC.md",
                                 "sample_mission.json",
+                                "mission_builder.html",
                                 "AC_IDENTITY_ASSETS_GUIDE.pdf"
                             )
                         ))
@@ -496,6 +501,7 @@ class MainActivity : FlutterActivity() {
                             File(appDownloadDir, "INSTRUCTIONS.md"),
                             File(appDownloadDir, "CUSTOM_MISSION_SPEC.md"),
                             File(appDownloadDir, "sample_mission.json"),
+                            File(appDownloadDir, "mission_builder.html"),
                             File(appDownloadDir, "AC_IDENTITY_ASSETS_GUIDE.pdf")
                         ).filter { it.exists() }
 

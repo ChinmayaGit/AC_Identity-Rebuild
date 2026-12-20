@@ -2165,11 +2165,29 @@ internal static class Program
             goalType = objectiveKind == "Interaction" ? "NpcInteraction" : "Kill";
         }
 
+        // This builder makes Kill and Interaction missions only. The Companion Server
+        // app (lib/mission_compiler.dart, also runnable as tool/compile_mission.dart)
+        // builds every mission type, including rescue, investigate and follow.
+        if (root.TryGetProperty("missionType", out var mtEl))
+        {
+            string missionType = mtEl.GetString();
+            if (missionType == "talk") { objectiveKind = "Interaction"; goalType = "NpcInteraction"; }
+            else if (missionType != "assassinate")
+            {
+                Console.WriteLine($"Warning: missionType '{missionType}' is built as an assassination here. Use offline/companion_server/tool/compile_mission.dart for it.");
+            }
+        }
+
+        // The four fighter types spawn as enemies; everyone else is a civilian.
+        var enemyGuids = new HashSet<string> { "ntt_bd49bc5f", "ntt_0c585da4", "ntt_ed443896", "ntt_6d68817b" };
+
         var npcList = new List<(string name, long id, string guid, float x, float y, float z, float rot, bool isEnemy)>();
         var targetIdList = new List<long>();
         long currentId = 101L;
 
-        if (root.TryGetProperty("targets", out var targetsEl) && targetsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+        // "npcs" is the mission builder's name for the list; "targets" the older one.
+        if ((root.TryGetProperty("npcs", out var targetsEl) || root.TryGetProperty("targets", out targetsEl))
+            && targetsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
         {
             foreach (var t in targetsEl.EnumerateArray())
             {
@@ -2181,7 +2199,7 @@ internal static class Program
                 float rot = t.TryGetProperty("rot", out var rEl) ? rEl.GetSingle() : 180f;
                 bool isTarget = !t.TryGetProperty("isTarget", out var itEl) || itEl.GetBoolean();
 
-                npcList.Add((name, currentId, guid, x, y, z, rot, isTarget));
+                npcList.Add((name, currentId, guid, x, y, z, rot, enemyGuids.Contains(guid)));
                 if (isTarget)
                 {
                     targetIdList.Add(currentId);

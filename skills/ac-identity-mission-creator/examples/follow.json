@@ -1,0 +1,62 @@
+{
+  "missionId": "the_courier_of_forli",
+  "title": "The Courier of Forlì",
+  "briefing": "A Borgia courier crosses the east square with orders for the siege captains. Stay close and learn where he goes, but do not lose him.",
+  "objective": "Follow the courier without losing him.",
+  "missionType": "follow",
+  "targetSlot": "both",
+  "region": "Forli",
+  "mood": "Dusk",
+  "scene": "Forli_dusk",
+  "locationName": "Forli",
+  "playerSpawn": {
+    "x": 25,
+    "y": 1,
+    "z": -16,
+    "rot": 90
+  },
+  "npcs": [
+    {
+      "name": "Borgia courier",
+      "character": "captain",
+      "guid": "ntt_bd49bc5f",
+      "role": "target",
+      "isTarget": true,
+      "x": 34,
+      "y": 1.0,
+      "z": -16,
+      "rot": 90
+    },
+    {
+      "name": "Patrol guard",
+      "character": "guard",
+      "guid": "ntt_0c585da4",
+      "role": "guard",
+      "isTarget": false,
+      "x": 42,
+      "y": 1.0,
+      "z": -12,
+      "rot": 180
+    },
+    {
+      "name": "Merchant",
+      "character": "civilian_male",
+      "guid": "ntt_44fd8a65",
+      "role": "civilian",
+      "isTarget": false,
+      "x": 32,
+      "y": 1.0,
+      "z": -19,
+      "rot": 0
+    }
+  ],
+  "rewards": {
+    "coins": 800,
+    "xp": 1500
+  },
+  "follow": {
+    "range": 15,
+    "seconds": 60,
+    "lostSeconds": 10
+  }
+}

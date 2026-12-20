@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show MethodChannel, rootBundle, Clipboard, ClipboardData;
 
+import 'mission_compiler.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const AcierServerApp());
@@ -50,367 +52,6 @@ class MissionMeta {
     this.isCustom = false,
     this.targetSlot = 'story_0015',
   });
-}
-
-class PbWriter {
-  final BytesBuilder _b = BytesBuilder();
-
-  void writeVarint(int field, int value) {
-    _writeTag(field, 0);
-    _writeVarintValue(value);
-  }
-
-  void _writeTag(int field, int wire) {
-    _writeVarintValue((field << 3) | wire);
-  }
-
-  void _writeVarintValue(int value) {
-    if (value < 0) {
-      if (value == -2) {
-        _b.add(const [
-          0xFE,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0x01,
-        ]);
-        return;
-      }
-      if (value == -1) {
-        _b.add(const [
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0xFF,
-          0x01,
-        ]);
-        return;
-      }
-      int v = value;
-      for (int i = 0; i < 9; i++) {
-        _b.addByte((v & 0x7F) | 0x80);
-        v >>= 7;
-      }
-      _b.addByte(1);
-      return;
-    }
-    int v = value;
-    while (v >= 0x80) {
-      _b.addByte((v & 0x7F) | 0x80);
-      v >>= 7;
-    }
-    _b.addByte(v & 0x7F);
-  }
-
-  void writeFloat(int field, double value) {
-    _writeTag(field, 5);
-    final bd = ByteData(4)..setFloat32(0, value, Endian.little);
-    _b.add(bd.buffer.asUint8List());
-  }
-
-  void writeString(int field, String value) {
-    writeBytes(field, utf8.encode(value));
-  }
-
-  void writeBytes(int field, List<int> bytes) {
-    _writeTag(field, 2);
-    _writeVarintValue(bytes.length);
-    _b.add(bytes);
-  }
-
-  void writeMsg(int field, PbWriter sub) {
-    writeBytes(field, sub.toBytes());
-  }
-
-  Uint8List toBytes() => _b.toBytes();
-}
-
-Uint8List buildCustomMissionBinary(Map<String, dynamic> json) {
-  final mid =
-      json['missionId'] as String? ??
-      json['id'] as String? ??
-      'custom_mission_01';
-  final regionStr = json['region'] as String? ?? 'Firenze_Palazzo';
-  final moodStr = json['mood'] as String? ?? 'Daytime';
-
-  double px = -6.0, py = 0.5, pz = -6.0;
-  if (json['playerSpawn'] is Map) {
-    final sp = json['playerSpawn'] as Map;
-    if (sp['x'] != null) px = (sp['x'] as num).toDouble();
-    if (sp['y'] != null) py = (sp['y'] as num).toDouble();
-    if (sp['z'] != null) pz = (sp['z'] as num).toDouble();
-  }
-
-  int regionVal = 2; // Firenze_Palazzo
-  String locName = 'Firenze';
-  String scene = 'Firenze_palazzo_daytime';
-  if (regionStr.contains('Roma')) {
-    regionVal = 3;
-    locName = 'Roma';
-    scene = 'Roma_coloseum_afternoon';
-  } else if (regionStr.contains('SantaCroce')) {
-    regionVal = 2;
-    locName = 'Firenze';
-    scene = 'Firenze_santacroce_sunny';
-  } else if (regionStr.contains('Monteriggioni')) {
-    regionVal = 1;
-    locName = 'Monteriggioni';
-    scene = 'MonteRiggioni_DayTime';
-  } else if (regionStr.contains('Forli')) {
-    regionVal = 4;
-    locName = 'Forli';
-    scene = 'Forli_dusk';
-  }
-
-  int moodVal = 1; // Daytime
-  if (moodStr == 'Nighttime') {
-    moodVal = 2;
-    scene = scene
-        .replaceAll('daytime', 'nighttime')
-        .replaceAll('DayTime', 'Nighttime');
-  } else if (moodStr == 'Dusk') {
-    moodVal = 3;
-  } else if (moodStr == 'Foggy') {
-    moodVal = 4;
-  } else if (moodStr == 'Sunny') {
-    moodVal = 5;
-  }
-
-  // Component 0: MissionRootContent
-  final rootContent = PbWriter()
-    ..writeVarint(5, 1)
-    ..writeVarint(6, 1)
-    ..writeString(8, mid)
-    ..writeVarint(11, 1)
-    ..writeVarint(12, regionVal)
-    ..writeString(13, locName)
-    ..writeVarint(15, moodVal)
-    ..writeString(16, scene)
-    ..writeVarint(19, 1)
-    ..writeMsg(20, PbWriter());
-
-  final comp0 = PbWriter()
-    ..writeMsg(6, rootContent)
-    ..writeVarint(1000, 6);
-
-  // Component 1: Hotspots
-  final comp1 = PbWriter()
-    ..writeMsg(4, PbWriter()..writeMsg(10, PbWriter()..writeVarint(9, 2)))
-    ..writeVarint(1000, 4);
-
-  // Targets
-  final targetsList = <Map<String, dynamic>>[];
-  if (json['targets'] is List && (json['targets'] as List).isNotEmpty) {
-    for (final t in json['targets']) {
-      if (t is Map<String, dynamic>) targetsList.add(t);
-    }
-  } else {
-    targetsList.add({
-      'name': 'Borgia_Infiltrator_01',
-      'guid': 'ntt_bd49bc5f',
-      'x': px + 8.0,
-      'y': py,
-      'z': pz + 18.0,
-      'rot': 180.0,
-    });
-  }
-
-  // Component 2: Kill Objective
-  final objBase = PbWriter()
-    ..writeString(4, '3430')
-    ..writeString(5, '3430')
-    ..writeVarint(6, -2)
-    ..writeVarint(7, -2)
-    ..writeVarint(10, 1)
-    ..writeVarint(13, 6)
-    ..writeMsg(
-      20,
-      PbWriter()
-        ..writeVarint(1, -2)
-        ..writeVarint(2, -2)
-        ..writeVarint(3, 2)
-        ..writeVarint(9, 3),
-    );
-
-  final targetContent = PbWriter()
-    ..writeVarint(9, 101)
-    ..writeMsg(10, objBase);
-
-  final killContent = PbWriter()
-    ..writeVarint(8, targetsList.length)
-    ..writeMsg(10, targetContent);
-
-  final comp2 = PbWriter()
-    ..writeMsg(30, killContent)
-    ..writeVarint(1000, 30);
-
-  // Component 3: Timer backup
-  final comp3 = PbWriter()
-    ..writeMsg(
-      42,
-      PbWriter()
-        ..writeMsg(
-          1,
-          PbWriter()
-            ..writeVarint(1, 1)
-            ..writeVarint(2, 1)
-            ..writeVarint(6, 1)
-            ..writeVarint(7, 1)
-            ..writeMsg(
-              20,
-              PbWriter()
-                ..writeVarint(1, -2)
-                ..writeVarint(2, -2)
-                ..writeVarint(9, 4),
-            ),
-        )
-        ..writeVarint(2, 86400)
-        ..writeMsg(3, PbWriter()..writeVarint(2, 4))
-        ..writeMsg(4, PbWriter()..writeVarint(2, 4))
-        ..writeMsg(5, PbWriter()..writeVarint(2, 4)),
-    )
-    ..writeVarint(1000, 42);
-
-  // Player Spawn node
-  final spawnNode = PbWriter()
-    ..writeMsg(
-      2,
-      PbWriter()
-        ..writeMsg(
-          5,
-          PbWriter()..writeMsg(
-            10,
-            PbWriter()
-              ..writeVarint(1, -2)
-              ..writeVarint(2, -2)
-              ..writeVarint(9, 1),
-          ),
-        )
-        ..writeVarint(1000, 5),
-    )
-    ..writeString(6, 'PlayerSpawn')
-    ..writeFloat(7, px)
-    ..writeFloat(8, py)
-    ..writeFloat(9, pz);
-
-  // Children: spawn + targets
-  final children = <PbWriter>[spawnNode];
-  int currentId = 101;
-  for (final t in targetsList) {
-    final name = t['name'] as String? ?? 'Target_$currentId';
-    final guid = t['guid'] as String? ?? 'ntt_bd49bc5f';
-    final x = (t['x'] as num?)?.toDouble() ?? (px + 6.0);
-    final y = (t['y'] as num?)?.toDouble() ?? py;
-    final z = (t['z'] as num?)?.toDouble() ?? (pz + 12.0);
-    final rot = (t['rot'] as num?)?.toDouble() ?? 180.0;
-
-    final npcNode = PbWriter()
-      ..writeMsg(
-        2,
-        PbWriter()
-          ..writeMsg(
-            12,
-            PbWriter()..writeMsg(
-              10,
-              PbWriter()
-                ..writeFloat(4, 5.0)
-                ..writeMsg(
-                  10,
-                  PbWriter()
-                    ..writeVarint(1, -2)
-                    ..writeVarint(2, -2)
-                    ..writeVarint(9, 1000 + currentId),
-                ),
-            ),
-          )
-          ..writeVarint(1000, 12),
-      )
-      ..writeMsg(
-        2,
-        PbWriter()
-          ..writeMsg(
-            13,
-            PbWriter()
-              ..writeString(9, guid)
-              ..writeMsg(
-                10,
-                PbWriter()
-                  ..writeFloat(7, 1.0)
-                  ..writeMsg(
-                    10,
-                    PbWriter()
-                      ..writeVarint(1, -2)
-                      ..writeVarint(2, -2)
-                      ..writeVarint(9, currentId),
-                  ),
-              ),
-          )
-          ..writeVarint(1000, 13),
-      )
-      ..writeFloat(4, rot)
-      ..writeString(6, name)
-      ..writeFloat(7, x)
-      ..writeFloat(8, y)
-      ..writeFloat(9, z);
-
-    children.add(npcNode);
-    currentId++;
-  }
-
-  // Root Node
-  final rootNode = PbWriter();
-  for (final ch in children) {
-    rootNode.writeMsg(1, ch);
-  }
-  rootNode
-    ..writeMsg(2, comp0)
-    ..writeMsg(2, comp1)
-    ..writeMsg(2, comp2)
-    ..writeMsg(2, comp3)
-    ..writeString(6, mid);
-
-  // Mission Goals
-  final goals = PbWriter()
-    ..writeMsg(
-      1,
-      PbWriter()
-        ..writeVarint(3, 3)
-        ..writeVarint(4, 1)
-        ..writeMsg(8, PbWriter()..writeVarint(1, 3430))
-        ..writeMsg(
-          9,
-          PbWriter()
-            ..writeString(2, '${targetsList.length}')
-            ..writeVarint(3, targetsList.length),
-        )
-        ..writeVarint(10, 3),
-    )
-    ..writeVarint(2, 1);
-
-  // Mission Token
-  final token = PbWriter()
-    ..writeString(1, 'offline-mission')
-    ..writeString(2, mid)
-    ..writeString(4, 'acid-offline-assassin')
-    ..writeString(6, 'hireling-1')
-    ..writeMsg(10, PbWriter()..writeMsg(2, rootNode))
-    ..writeMsg(11, goals);
-
-  // Response (Field 200 = openMissionResponse)
-  final openResp = PbWriter()..writeMsg(1, token);
-  final resp = PbWriter()..writeMsg(200, openResp);
-
-  return resp.toBytes();
 }
 
 const List<MissionMeta> kAllMissions = [
@@ -2854,6 +2495,12 @@ class _GameAccessScreenState extends State<GameAccessScreen>
       final sampleJson = await rootBundle.loadString(
         'assets/skill/sample_mission.json',
       );
+      String builderHtml = '';
+      try {
+        builderHtml = await rootBundle.loadString(
+          'assets/skill/mission_builder.html',
+        );
+      } catch (_) {}
 
       final res = await widget.gameChannel.invokeMapMethod<String, dynamic>(
         'exportSkillFiles',
@@ -2862,6 +2509,7 @@ class _GameAccessScreenState extends State<GameAccessScreen>
           'instructionsMd': instructionsMd,
           'specMd': specMd,
           'sampleJson': sampleJson,
+          'builderHtml': builderHtml,
         },
       );
 
@@ -2874,8 +2522,8 @@ class _GameAccessScreenState extends State<GameAccessScreen>
       const aiPromptText =
           "You are the Senior Mission Director for Assassin's Creed Identity (v2.8.2). "
           "Please read the attached SKILL.md and INSTRUCTIONS.md. "
-          "Interview me step-by-step: ask me for the game slot, location, weather/mood, objective (kill, protect, follow noble/king/maid on rooftops), and enemy targets. "
-          "Once we agree, output a valid custom mission JSON matching the specification.";
+          "Interview me step-by-step: ask me for the mission name, place and start point, mission type (assassinate, rescue, investigate, talk or follow), the people in it, and rewards. "
+          "Follow every rule in SKILL.md, then output one valid custom mission JSON matching CUSTOM_MISSION_SPEC.md.";
 
       showDialog(
         context: context,
@@ -2926,7 +2574,8 @@ class _GameAccessScreenState extends State<GameAccessScreen>
                   '• INSTRUCTIONS.md (Interactive AI Interview Protocol)\n'
                   '• AC_IDENTITY_ASSETS_GUIDE.pdf (3-Page Printable Encyclopedia)\n'
                   '• CUSTOM_MISSION_SPEC.md (Coordinates & Archetypes)\n'
-                  '• sample_mission.json (Working Example)',
+                  '• sample_mission.json (Working Example)\n'
+                  '• mission_builder.html (open in any browser to build a mission without AI)',
                   style: TextStyle(color: Colors.white70, fontSize: 11),
                 ),
                 const SizedBox(height: 16),
@@ -4021,8 +3670,8 @@ class _GameAccessScreenState extends State<GameAccessScreen>
     const aiPromptText =
         "You are the Senior Mission Director for Assassin's Creed Identity (v2.8.2). "
         "Please read the attached SKILL.md and INSTRUCTIONS.md. "
-        "Interview me step-by-step: ask me for the game slot, location, weather/mood, objective (kill, protect, follow noble/king/maid on rooftops), and enemy targets. "
-        "Once we agree, output a valid custom mission JSON matching the specification.";
+        "Interview me step-by-step: ask me for the mission name, place and start point, mission type (assassinate, rescue, investigate, talk or follow), the people in it, and rewards. "
+        "Follow every rule in SKILL.md, then output one valid custom mission JSON matching CUSTOM_MISSION_SPEC.md.";
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -4063,7 +3712,7 @@ class _GameAccessScreenState extends State<GameAccessScreen>
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Export the complete creator toolkit to your device Downloads folder: SKILL.md, INSTRUCTIONS.md, AC_IDENTITY_ASSETS_GUIDE.pdf, CUSTOM_MISSION_SPEC.md, and sample_mission.json.',
+                    'Export the complete creator toolkit to your device Downloads folder: SKILL.md, INSTRUCTIONS.md, AC_IDENTITY_ASSETS_GUIDE.pdf, CUSTOM_MISSION_SPEC.md, sample_mission.json and mission_builder.html.',
                     style: TextStyle(fontSize: 12, color: Colors.white70),
                   ),
                   const SizedBox(height: 14),
@@ -4138,105 +3787,75 @@ class _GameAccessScreenState extends State<GameAccessScreen>
           ),
           const SizedBox(height: 16),
 
-          // How to Build Section
           _buildGuideSectionCard(
-            title: 'HOW TO BUILD MISSIONS WITH AI',
+            title: 'HOW TO BUILD A MISSION',
             icon: Icons.psychology,
             color: const Color(0xFF00E5FF),
             items: const [
-              '1. Upload SKILL.md and INSTRUCTIONS.md to your AI chat (ChatGPT, Claude, Gemini).',
-              '2. The AI will interview you step-by-step: asks for slot, location, time/mood, and objectives.',
-              '3. Objectives include Assassination, Protection (King, Noble, Maid), or Rooftop Tailing.',
-              '4. The AI outputs a verified mission.json file.',
-              '5. In the Upload tab, enter ID/Title and select the file -> Playable under Contracts & Italy!',
+              'Easiest: open mission_builder.html (in the exported skill folder) in any browser. Pick everything from lists, then copy or download the JSON.',
+              'With AI: upload SKILL.md, INSTRUCTIONS.md and CUSTOM_MISSION_SPEC.md to ChatGPT, Claude or Gemini and paste the prompt above.',
+              'Then upload the .json in the Upload tab and play it from Contracts, or Italy > A Murder of Crows > Mission 1.',
             ],
           ),
           const SizedBox(height: 12),
 
-          // Section 1: Persons, Characters & Roles
           _buildGuideSectionCard(
-            title: '1. PERSONS, CHARACTERS, VIPS & ENEMIES',
-            icon: Icons.people,
-            color: Colors.amberAccent,
-            items: const [
-              '• King / Sovereign: Royal monarch requiring escort or high-profile target.',
-              '• Maid / Servant: Vulnerable domestic informant carrying secret keys.',
-              '• Florentine Noble: Wealthy Renaissance patron or Borgia collaborator.',
-              '• Courtesan: Distracts Templar guard sentries on street corners.',
-              '• Thief / Informant: Agile runner who spots rooftop archers and routes.',
-              '• Friar / Monk: Walking in procession; ideal for crowd blending.',
-              '• Borgia Captain (Special_Captain_01): Heavy plate armor, broadsword combatant.',
-              '• Templar Knight (Guard_Melee_01): Sword and shield frontline infantry.',
-              '• Crossbow Sniper (Guard_Ranged_01): Stationed on rooftops with long-range sight.',
-              '• Heavy Brute (Guard_Brute_01): Massive two-handed axe; blocks frontal attacks.',
-              '• Agile Scout (Guard_Agile_01): Fast runner with stiletto daggers; scales walls.',
-              '• Corrupt Inquisitor (Special_Doctor_01): Secretive Templar mastermind.',
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Section 2: Animals, Traversal & Rides
-          _buildGuideSectionCard(
-            title: '2. ANIMALS, RIDES & TRAVERSAL PROPS',
-            icon: Icons.pets,
-            color: Colors.greenAccent,
-            items: const [
-              '• Italian Horses & Wagons: Street obstacles, stables, and carts in piazzas.',
-              '• Guard Dogs: Sniff out hidden assassins in haystacks; bark to alert sentries.',
-              '• Pigeons & Birds: Perched on wooden vantage beams for Leap of Faith points.',
-              '• Haystacks: Leap of Faith landing zones and instant stealth hiding spots.',
-              '• Sitting Benches: Sit among citizens to drop guard suspicion meter to zero.',
-              '• Wooden Beams & Ziplines: Rooftop highway connections across buildings.',
-              '• Scaffolding & Catwalks: Elevated vantage points for aerial assassinations.',
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Section 3: Places & Historical Maps
-          _buildGuideSectionCard(
-            title: '3. HISTORICAL MAPS & LOCATIONS',
-            icon: Icons.location_on,
-            color: Colors.orangeAccent,
-            items: const [
-              '• Firenze Palazzo della Signoria (Firenze_Palazzo): Open civic plaza, Palazzo Vecchio, terracotta roofs.',
-              '• Firenze Santa Croce (Firenze_SantaCroce): Church square, cloister arcades, bell tower, market stalls.',
-              '• Roma Colosseo (Roma_Coloseum): Ancient Roman amphitheater, ruins, gladiatorial arena, sunlit arches.',
-              '• Monteriggioni Villa Auditore (Monteriggioni): Tuscan fortress village, ramparts, courtyard gardens.',
-              '• Forli Romagna Stronghold (Forli): Waterways, marshland moat, imposing stone citadel battlements.',
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Section 4: Atmospheres & Moods
-          _buildGuideSectionCard(
-            title: '4. LIGHTING & ATMOSPHERES (MOODS)',
-            icon: Icons.wb_sunny,
-            color: Colors.yellowAccent,
-            items: const [
-              '• Daytime: Bright Italian sunlight, high guard visibility, bustling piazzas.',
-              '• Dusk: Golden hour sunset, lengthening shadows, lantern-lit streets.',
-              '• Nighttime: Deep shadows, torchlit alleys, optimal for stealth assassinations.',
-              '• Foggy: Thick morning mist, reduced guard sightlines, tense atmosphere.',
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Section 5: Mission Types & Rooftop Stealth
-          _buildGuideSectionCard(
-            title: '5. MISSION TYPES & ROOFTOP TAILING RULES',
+            title: 'MISSION TYPES',
             icon: Icons.sports_kabaddi,
             color: Colors.redAccent,
             items: const [
-              '• Assassinate / Eliminate: Take down high-value Templar commanders and captains.',
-              '• Protect / Escort: Safeguard a King, Noble, or Maid through hostile streets.',
-              '• Rooftop Tailing Distance: Maintain 15 to 40 meters distance from target.',
-              '• Rooftop Traversal: Leap across beams and chimneys to maintain sight from above.',
-              '• Detection Contingency: If guard indicator turns YELLOW/RED:',
-              '    a) Break line of sight and dive into a haystack or sit on a bench.',
-              '    b) Or perform a rapid silent assassination on the alerted sentry before alarm rings!',
-              '• Infiltrate & Steal: Sneak into guarded vaults undetected to retrieve Borgia codex letters.',
+              '• Assassinate: kill the target(s). Targets must be fighters (guard, captain, brute, crossbow).',
+              '• Rescue: kill the captors guarding a prisoner. The prisoner stands still near them.',
+              '• Investigate: find the real suspect in a group and identify them. Suspects must be fighters.',
+              '• Talk (experimental): walk up to an informant and speak to them.',
+              '• Follow (experimental): stay within range of a person for a set time.',
+              '• Not possible yet: escort, protect, steal, chase, timed races, animals.',
             ],
           ),
+          const SizedBox(height: 12),
+
+          _buildGuideSectionCard(
+            title: 'PLACES & START POINTS',
+            icon: Icons.location_on,
+            color: Colors.orangeAccent,
+            items: const [
+              '• Monteriggioni: daytime or night.',
+              '• Firenze Palazzo della Signoria: daytime or night.',
+              '• Firenze Santa Croce: daytime, sunny or stormy.',
+              '• Roma Colosseum: afternoon or foggy.',
+              '• Roma Castel Sant\'Angelo: overcast or stormy.',
+              '• Forlì: dusk or siege.',
+              '• Each place has tested start points. Keep people inside the tested area or they may spawn inside walls.',
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          _buildGuideSectionCard(
+            title: 'PEOPLE',
+            icon: Icons.people,
+            color: Colors.amberAccent,
+            items: const [
+              '• Fighters: guard, captain, brute, crossbow. Only these can be targets or suspects.',
+              '• Civilians: man, woman, doctor, courtesan. Use them as prisoners, informants, followed people or crowd.',
+              '• Roles: target, bodyguard, suspect, decoy, prisoner, informant, crowd.',
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          _buildGuideSectionCard(
+            title: 'GOLDEN RULES',
+            icon: Icons.rule,
+            color: Colors.greenAccent,
+            items: const [
+              '• Every mission needs at least one key person (target, suspect, prisoner or informant).',
+              '• A civilian can never be a kill target or suspect: the game crashes or the mission finishes instantly.',
+              '• Mission IDs use only lowercase letters, numbers and underscores.',
+              '• Talk and follow missions are experimental: test them once before sharing.',
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          const SizedBox(height: 8),
           const SizedBox(height: 20),
         ],
       ),

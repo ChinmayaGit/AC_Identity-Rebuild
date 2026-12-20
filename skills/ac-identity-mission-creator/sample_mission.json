@@ -1,39 +1,64 @@
 {
-  "missionId": "story_custom_firenze_spy",
+  "missionId": "shadows_over_the_signoria",
   "title": "Shadows over the Signoria",
-  "campaign": "Italy - A Murder of Crows",
+  "briefing": "A Borgia spy has slipped into Florence under cover of night to pass stolen letters to Rome. Find him in the piazza and end his errand before he leaves.",
+  "objective": "Assassinate Borgia spy.",
+  "missionType": "assassinate",
+  "targetSlot": "both",
   "region": "Firenze_Palazzo",
   "mood": "Nighttime",
   "scene": "Firenze_palazzo_nighttime",
   "locationName": "Firenze",
-  "briefing": "A Borgia spy has infiltrated Florence under cover of darkness to pass stolen secrets to Rome. Find and eliminate him before he escapes.",
-  "objective": "Assassinate the Borgia Spy in the Piazza della Signoria.",
   "playerSpawn": {
-    "x": -6.0,
+    "x": 6,
     "y": 0.5,
-    "z": -6.0,
-    "rot": 0.0
+    "z": -6,
+    "rot": 0
   },
-  "targets": [
+  "npcs": [
     {
-      "name": "Borgia_Infiltrator_01",
-      "archetype": "Special_Captain_01",
+      "name": "Borgia spy",
+      "character": "captain",
       "guid": "ntt_bd49bc5f",
-      "x": 2.0,
+      "role": "target",
+      "isTarget": true,
+      "x": 0,
       "y": 0.5,
-      "z": 12.0,
-      "rot": 180.0,
-      "isTarget": true
+      "z": 8,
+      "rot": 180
     },
     {
-      "name": "Borgia_Bodyguard_01",
-      "archetype": "Guard_Brute_01",
+      "name": "Bodyguard",
+      "character": "brute",
       "guid": "ntt_6d68817b",
-      "x": 4.0,
+      "role": "guard",
+      "isTarget": false,
+      "x": -3,
       "y": 0.5,
-      "z": 14.0,
-      "rot": 180.0,
-      "isTarget": false
+      "z": 11,
+      "rot": 180
+    },
+    {
+      "name": "Crossbowman",
+      "character": "crossbow",
+      "guid": "ntt_ed443896",
+      "role": "guard",
+      "isTarget": false,
+      "x": 3,
+      "y": 0.5,
+      "z": 11,
+      "rot": 180
+    },
+    {
+      "name": "Night watchman",
+      "character": "civilian_male",
+      "guid": "ntt_44fd8a65",
+      "role": "civilian",
+      "isTarget": false,
+      "x": 0,
+      "y": 0.5,
+      "z": -1,
+      "rot": 90
     }
   ],
   "rewards": {
@@ -41,4 +66,3 @@
     "xp": 1500
   }
 }
-

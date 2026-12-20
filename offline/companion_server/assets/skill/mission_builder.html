@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AC Identity mission builder</title>
+<meta name="claude:search" content="A point-and-click mission builder for the offline Assassin's Creed Identity Companion Server. Pick a city and time of day, a start point and a mission type such as assassinate, rescue, investigate, talk or follow, then place characters on a top-down map. It checks the mission against the game's rules and produces the mission JSON to upload in the Companion Server app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f5f2,#131114);--panel:light-dark(#ffffff,#1d1a1f);--ink:light-dark(#17151a,#f1ece6);
+--mute:light-dark(#5d5862,#b3aab3);--line:light-dark(#ddd6cd,#3a343c);--red:light-dark(#a8132a,#ff5d72);
+--redbg:light-dark(#a8132a,#7d0f20);--stone:light-dark(#ece6dd,#29242b);--warn:light-dark(#8a5a00,#ffc46b);
+--warnbg:light-dark(#fff4dc,#3a2c12);--ok:light-dark(#1f6b3a,#7fd8a0);--map:light-dark(#efe9df,#1a171c);--grid:light-dark(#d9d0c3,#2f2a32)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--redbg);color:#fff;padding:22px max(4vw,16px) 20px}
+header h1{font:700 clamp(30px,4.4vw,46px)/1.05 Cinzel,Georgia,serif;margin:0 0 6px;letter-spacing:.01em}
+header p{margin:0;max-width:70ch;opacity:.92}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px;padding:20px max(4vw,16px) 40px;max-width:1400px;margin:0 auto}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+h2{font:600 20px/1.2 Cinzel,Georgia,serif;margin:0 0 12px}
+h2 span{color:var(--red);margin-right:8px}
+label{display:block;font-weight:500;font-size:14px;margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px 10px;min-height:44px}
+textarea{min-height:76px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:var(--stone);color:var(--ink);cursor:pointer}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.sel{outline:3px solid var(--red);outline-offset:-1px}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.type{text-align:left;padding:12px;border-radius:9px;background:var(--bg);font-weight:400;display:block;width:100%}
+.type b{display:block;font-size:16px;margin-bottom:2px}
+.type small{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+.type.on{border:2px solid var(--red);background:var(--panel)}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--warn);background:var(--warnbg);border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+.npc{display:grid;grid-template-columns:28px minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.npc:first-child{border-top:0}
+.npc .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.npc input,.npc select{min-height:40px;padding:6px 8px}
+.npc .pos{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.npc .pos input{width:84px}
+.npc.active{background:var(--stone);border-radius:8px;padding-inline:6px}
+@media(max-width:560px){.npc{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr)}.npc .del{grid-column:3}.npc .name{grid-column:2/-1}}
+.mapwrap{position:relative;background:var(--map);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+svg#map{display:block;width:100%;height:auto;touch-action:manipulation;cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.checks{list-style:none;padding:0;margin:0}
+.checks li{padding:8px 10px;border-radius:7px;margin-bottom:6px;font-size:15px}
+.checks .bad{background:var(--warnbg);color:var(--warn)}
+.checks .good{color:var(--ok)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:420px;overflow:auto;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.steps{margin:0;padding-left:20px}.steps li{margin-bottom:6px}
+.sticky{position:sticky;top:12px}
+@media(max-width:980px){.sticky{position:static}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mission builder</h1>
+  <p>Build a custom mission for the offline Assassin's Creed Identity. Pick a place, a start point and a mission type, put people on the map, then copy the JSON into the Companion Server's <b>Upload</b> tab.</p>
+</header>
+<main>
+<div>
+  <section>
+    <h2><span>1</span>Name and story</h2>
+    <div class="row">
+      <div><label for="title">Mission title</label><input id="title" maxlength="60"></div>
+      <div><label for="mid">Mission ID</label><input id="mid" maxlength="40" spellcheck="false"></div>
+    </div>
+    <p class="hint">The ID is made from the title. Lower-case letters, numbers and _ only.</p>
+    <label for="brief">Briefing</label>
+    <textarea id="brief" maxlength="600"></textarea>
+    <label for="slot">Where it plays in the game</label>
+    <select id="slot">
+      <option value="both">Both: Contracts and Italy mission 1</option>
+      <option value="story_0015">Contracts (main menu)</option>
+      <option value="story_crows_01">Italy, A Murder of Crows, mission 1</option>
+    </select>
+  </section>
+
+  <section>
+    <h2><span>2</span>Place and start point</h2>
+    <div class="row">
+      <div><label for="scene">City and time of day</label><select id="scene"></select></div>
+      <div><label for="spawn">Start point</label><select id="spawn"></select></div>
+    </div>
+    <p class="hint" id="spawnnote"></p>
+    <label for="prot">Player faces</label>
+    <select id="prot">
+      <option value="0">Forward (up on the map)</option>
+      <option value="90">Right</option>
+      <option value="180">Back (down on the map)</option>
+      <option value="-90">Left</option>
+    </select>
+  </section>
+
+  <section>
+    <h2><span>3</span>Mission type</h2>
+    <div class="types" id="types"></div>
+    <div id="followbox" hidden>
+      <div class="row">
+        <div><label for="frange">Stay within (metres)</label><input id="frange" type="number" min="5" max="60" step="1"></div>
+        <div><label for="fsec">For (seconds)</label><input id="fsec" type="number" min="10" max="600" step="5"></div>
+        <div><label for="flost">Lost after (seconds)</label><input id="flost" type="number" min="3" max="60" step="1"></div>
+      </div>
+      <p class="hint">The player wins by staying near the target for the whole time, and fails if the target is out of range for longer than "lost after".</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span>4</span>People</h2>
+    <div class="bar" id="addbar"></div>
+    <div id="npcs"></div>
+    <p class="hint">Select a person, then tap the map to move them there. Stay inside the dashed area: it's where the story missions put people in this place. Outside it, people can appear inside walls.</p>
+  </section>
+
+  <section>
+    <h2><span>5</span>Rewards</h2>
+    <div class="row">
+      <div><label for="coins">Coins</label><input id="coins" type="number" min="0" max="5000" step="50"></div>
+      <div><label for="xp">XP</label><input id="xp" type="number" min="0" max="10000" step="100"></div>
+    </div>
+  </section>
+</div>
+
+<div>
+  <div class="sticky">
+  <section>
+    <h2 id="maptitle">Map</h2>
+    <div class="mapwrap"><svg id="map" viewBox="0 0 600 600" role="img" aria-label="Top-down map of the start point and people"></svg></div>
+    <div class="legend">
+      <span><i style="background:var(--ink)"></i>You</span>
+      <span><i style="background:#c81d36"></i>Target / suspect</span>
+      <span><i style="background:#7a5130"></i>Guard</span>
+      <span><i style="background:#2f7ab8"></i>Prisoner / informant</span>
+      <span><i style="background:#8d8792"></i>Civilian</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Checks</h2>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <section>
+    <h2>Mission file</h2>
+    <div class="bar">
+      <button class="primary" id="copy">Copy JSON</button>
+      <button id="dl">Download .json</button>
+      <label for="load" style="margin:0"><span class="sr" hidden>Open a mission file</span></label>
+      <button id="openbtn">Open a mission file</button>
+      <input id="load" type="file" accept=".json,application/json" hidden>
+      <button id="reset">Start over</button>
+    </div>
+    <p class="hint" id="copymsg" aria-live="polite"></p>
+    <pre id="out"></pre>
+    <h2 style="margin-top:16px">Put it in the game</h2>
+    <ol class="steps">
+      <li>Save the JSON as <b>&lt;mission ID&gt;.json</b> on your phone (copy it into a text file, or use Download where it works).</li>
+      <li>Open <b>AC Identity Server</b> → <b>Upload</b> → <b>Upload File</b> and pick the file.</li>
+      <li>Start the game from the server and open <b>Contracts</b>, or <b>Italy</b> → mission 1, depending on "Where it plays".</li>
+    </ol>
+  </section>
+  </div>
+</div>
+</main>
+
+<script>
+{
+// ---- Game data (matches offline/companion_server/lib/mission_compiler.dart) ----
+const CHARS=[
+ {k:'captain',g:'ntt_bd49bc5f',l:'Borgia captain',e:true},
+ {k:'guard',g:'ntt_0c585da4',l:'Guard (sword)',e:true},
+ {k:'crossbow',g:'ntt_ed443896',l:'Crossbowman',e:true},
+ {k:'brute',g:'ntt_6d68817b',l:'Brute (heavy)',e:true},
+ {k:'civilian_male',g:'ntt_44fd8a65',l:'Townsman',e:false},
+ {k:'civilian_female',g:'ntt_2cccad34',l:'Townswoman',e:false},
+ {k:'doctor',g:'8047c14a-4ff1-4963-83a5-e900baa60dd5',l:'Doctor',e:false},
+ {k:'courtesan',g:'f2ca13ef-9d66-49c2-8734-eecd97f595a4',l:'Courtesan',e:false}];
+const ch=k=>CHARS.find(c=>c.k===k);
+const SCENES=[
+ {id:'Monteriggioni:Daytime',l:'Monteriggioni, day',scene:'MonteRiggioni_DayTime',loc:'Monteriggioni'},
+ {id:'Monteriggioni:Nighttime',l:'Monteriggioni, night',scene:'MonteRiggioni_NightTime',loc:'Monteriggioni'},
+ {id:'Firenze_Palazzo:Daytime',l:'Florence, Palazzo, day',scene:'Firenze_palazzo_daytime',loc:'Firenze'},
+ {id:'Firenze_Palazzo:Nighttime',l:'Florence, Palazzo, night',scene:'Firenze_palazzo_nighttime',loc:'Firenze'},
+ {id:'Firenze_SantaCroce:Sunny',l:'Florence, Santa Croce, sunny',scene:'Firenze_santacroce_sunny',loc:'Firenze'},
+ {id:'Roma_Coloseum:Afternoon',l:'Rome, Colosseum, afternoon',scene:'Roma_Coloseum_Afternoon',loc:'Roma'},
+ {id:'Roma_Coloseum:Foggy',l:'Rome, Colosseum, fog',scene:'Roma_Coloseum_Foggy',loc:'Roma'},
+ {id:'Forli:Dusk',l:'Forlì, dusk',scene:'Forli_dusk',loc:'Forli'},
+ {id:'Forli:Siege',l:'Forlì, under siege',scene:'Forli_siege',loc:'Forli'}];
+// Start points and people areas used by the story missions (Program.cs).
+const SPAWNS=[
+ {s:'Monteriggioni:Daytime',l:'Village street',from:'The Corrupted',p:[0,1,-10,0],gy:.5,a:[-5,5,-5,16]},
+ {s:'Monteriggioni:Daytime',l:'West lane',from:'Under the Red Sun',p:[-5,1,-15,0],gy:.5,a:[-12,0,-12,8]},
+ {s:'Monteriggioni:Nighttime',l:'Village street',from:"A Healer's Blood",p:[8,1,-6,0],gy:.5,a:[2,12,-2,18]},
+ {s:'Firenze_Palazzo:Daytime',l:'Piazza della Signoria',from:'Vengeful Eyes',p:[0,.5,-6,0],gy:.5,a:[-5,5,-2,14]},
+ {s:'Firenze_Palazzo:Daytime',l:'Piazza, west side',from:'Burning Pages',p:[-6,.5,-6,0],gy:.5,a:[-6,6,0,12]},
+ {s:'Firenze_Palazzo:Nighttime',l:'Piazza, east side',from:'A Dangerous Trade',p:[6,.5,-6,0],gy:.5,a:[-4,4,-2,12]},
+ {s:'Firenze_SantaCroce:Sunny',l:'Church square',from:'Broken Chains',p:[0,1,-10,0],gy:.5,a:[-6,6,-4,14]},
+ {s:'Roma_Coloseum:Afternoon',l:'Colosseum ring',from:"An Assassin's Requiem",p:[0,1,-15,0],gy:.5,a:[-5,6,-10,6]},
+ {s:'Roma_Coloseum:Afternoon',l:'Colosseum, south',from:'Saviors of Roma',p:[0,1,-20,0],gy:.5,a:[-8,8,-10,10]},
+ {s:'Roma_Coloseum:Foggy',l:'Colosseum, east',from:'A Storm of Crows',p:[10,1,-10,0],gy:.5,a:[4,14,-5,14]},
+ {s:'Forli:Dusk',l:'Rooftop over the street',from:'An Unexpected Summon',p:[-2,8.6,-40,0],gy:.5,a:[-4,2,-35,-18]},
+ {s:'Forli:Dusk',l:'Fortress courtyard',from:'The Nest of the Bird',p:[0,-1.5,55,0],gy:-1.9,a:[-10,10,56,74]},
+ {s:'Forli:Dusk',l:'East square market',from:'One for All',p:[25,1,-16,90],gy:1,a:[30,46,-20,-10]},
+ {s:'Forli:Siege',l:'Siege lines',from:'A Grey Sky',p:[10,1,-30,0],gy:.5,a:[2,18,-25,-10]}];
+const TYPES=[
+ {k:'assassinate',l:'Assassinate',d:'Kill every target. Guards protect them.',roles:['target','guard','civilian'],text:3430},
+ {k:'rescue',l:'Rescue',d:'A prisoner is held by guards. Defeat every captor.',roles:['prisoner','guard','civilian'],text:3430},
+ {k:'investigate',l:'Investigate',d:'Find the disguised agent in the crowd with Eagle Vision.',roles:['suspect','civilian','guard'],text:6694},
+ {k:'talk',l:'Meet a contact',d:'Find and talk to an informant.',roles:['informant','civilian','guard'],text:6910,x:1},
+ {k:'follow',l:'Follow',d:'Tail a target and keep them in range.',roles:['target','guard','civilian'],text:3430,x:1}];
+const ROLES={target:{l:'Target',c:'#c81d36',e:true},suspect:{l:'Suspect',c:'#c81d36',e:true},guard:{l:'Guard',c:'#7a5130',e:true},
+ prisoner:{l:'Prisoner',c:'#2f7ab8',e:false},informant:{l:'Informant',c:'#2f7ab8',e:false},civilian:{l:'Civilian',c:'#8d8792',e:false}};
+
+// ---- State ----
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='acid-mission-builder-v1';
+let st, active=0, idTouched=false;
+
+function example(){return{title:'Shadows over the Signoria',mid:'shadows_over_the_signoria',
+ brief:'A Borgia spy has slipped into Florence under cover of night to pass stolen letters to Rome. Find him in the piazza and end his errand before he leaves.',
+ slot:'both',scene:'Firenze_Palazzo:Nighttime',spawn:5,prot:0,type:'assassinate',coins:800,xp:1500,frange:15,fsec:60,flost:10,
+ npcs:[{name:'Borgia spy',c:'captain',r:'target',x:0,z:8,rot:180},{name:'Bodyguard',c:'brute',r:'guard',x:-3,z:11,rot:180},
+       {name:'Crossbowman',c:'crossbow',r:'guard',x:3,z:11,rot:180},{name:'Night watchman',c:'civilian_male',r:'civilian',x:0,z:-1,rot:90}]}}
+
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.npcs)return s}catch(e){}return example()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+const spawnsFor=s=>SPAWNS.map((p,i)=>({...p,i})).filter(p=>p.s===s);
+const sp=()=>SPAWNS[st.spawn];
+const type=()=>TYPES.find(t=>t.k===st.type);
+const slug=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40);
+
+// ---- Rules (same as the compiler) ----
+function checks(){
+ const out=[],t=type(),n=st.npcs,a=sp().a;
+ if(!st.title.trim())out.push('Give the mission a title.');
+ if(!/^[a-z0-9_]{3,40}$/.test(st.mid))out.push('Mission ID: 3 to 40 lower-case letters, numbers or _.');
+ if(/^story_/.test(st.mid))out.push('Mission ID must not start with story_: that name belongs to the game\'s own missions.');
+ const need={assassinate:'target',follow:'target',rescue:'guard',investigate:'suspect',talk:'informant'}[t.k];
+ if(!n.some(p=>p.r===need))out.push(`This mission needs at least one ${ROLES[need].l.toLowerCase()}.`);
+ if(t.k==='rescue'&&!n.some(p=>p.r==='prisoner'))out.push('Add a prisoner for the player to free.');
+ if(t.k==='follow'&&n.filter(p=>p.r==='target').length>1)out.push('Follow uses one target: only the first one is followed.');
+ n.forEach(p=>{
+  const c=ch(p.c);
+  if(ROLES[p.r].e&&!c.e)out.push(`${p.name}: a ${ROLES[p.r].l.toLowerCase()} must be a fighter (captain, guard, crossbowman or brute).`);
+  if(!ROLES[p.r].e&&c.e)out.push(`${p.name}: a ${ROLES[p.r].l.toLowerCase()} must be a townsperson, doctor or courtesan; fighters always attack.`);
+  if(!t.roles.includes(p.r))out.push(`${p.name}: "${ROLES[p.r].l}" isn't used in a ${t.l.toLowerCase()} mission.`);
+  if(p.x<a[0]-2||p.x>a[1]+2||p.z<a[2]-2||p.z>a[3]+2)out.push(`${p.name} is outside the tested area and may appear inside a wall.`);
+ });
+ if(n.length>12)out.push('More than 12 people can slow the game down on phones.');
+ if(t.k==='follow'&&(st.fsec<10||st.frange<5))out.push('Follow: use at least 5 m and 10 seconds.');
+ return out;
+}
+
+// ---- Mission JSON ----
+function mission(){
+ const t=type(),s=SCENES.find(x=>x.id===st.scene),[region,mood]=st.scene.split(':'),p=sp().p;
+ const targets=st.npcs.filter(x=>({assassinate:'target',follow:'target',rescue:'guard',investigate:'suspect',talk:'informant'}[t.k])===x.r);
+ const objective={assassinate:`Assassinate ${targets.map(x=>x.name).join(', ')||'the target'}.`,
+  rescue:`Free ${st.npcs.filter(x=>x.r==='prisoner').map(x=>x.name).join(', ')||'the prisoner'} by defeating the captors.`,
+  investigate:`Use Eagle Vision to find ${targets.map(x=>x.name).join(', ')||'the agent'} in the crowd.`,
+  talk:`Meet ${targets.map(x=>x.name).join(', ')||'your contact'}.`,
+  follow:`Follow ${targets[0]?.name||'the target'} without losing them.`}[t.k];
+ const m={missionId:st.mid,title:st.title.trim(),briefing:st.brief.trim(),objective,missionType:t.k,targetSlot:st.slot,
+  region,mood,scene:s.scene,locationName:s.loc,
+  playerSpawn:{x:p[0],y:p[1],z:p[2],rot:+st.prot},
+  npcs:st.npcs.map(x=>({name:x.name,character:x.c,guid:ch(x.c).g,role:x.r,isTarget:x.r===({assassinate:'target',follow:'target',rescue:'guard',investigate:'suspect',talk:'informant'}[t.k]),x:x.x,y:sp().gy,z:x.z,rot:x.rot})),
+  rewards:{coins:+st.coins||0,xp:+st.xp||0}};
+ if(t.k==='follow')m.follow={range:+st.frange,seconds:+st.fsec,lostSeconds:+st.flost};
+ return m;
+}
+
+// ---- Rendering ----
+function fillStatic(){
+ $('scene').innerHTML=SCENES.map(s=>`<option value="${s.id}">${esc(s.l)}</option>`).join('');
+ $('types').innerHTML=TYPES.map(t=>`<button type="button" class="type" data-t="${t.k}"><b>${esc(t.l)}${t.x?'<span class="tag">Experimental</span>':''}</b><small>${esc(t.d)}</small></button>`).join('');
+}
+function renderForm(){
+ $('title').value=st.title;$('mid').value=st.mid;$('brief').value=st.brief;$('slot').value=st.slot;
+ $('scene').value=st.scene;
+ $('spawn').innerHTML=spawnsFor(st.scene).map(p=>`<option value="${p.i}">${esc(p.l)}</option>`).join('');
+ $('spawn').value=String(st.spawn);
+ const s=sp();$('spawnnote').textContent=`Used by the story mission "${s.from}". Start height ${s.p[1]} m${s.p[1]-s.gy>3?' (on a rooftop)':''}.`;
+ $('prot').value=String(st.prot);
+ document.querySelectorAll('.type').forEach(b=>b.classList.toggle('on',b.dataset.t===st.type));
+ $('followbox').hidden=st.type!=='follow';
+ $('frange').value=st.frange;$('fsec').value=st.fsec;$('flost').value=st.flost;
+ $('coins').value=st.coins;$('xp').value=st.xp;
+ const t=type();
+ $('addbar').innerHTML=t.roles.map(r=>`<button type="button" data-add="${r}">Add ${ROLES[r].l.toLowerCase()}</button>`).join('');
+ renderNpcs();
+}
+function renderNpcs(){
+ const t=type();
+ $('npcs').innerHTML=st.npcs.map((p,i)=>{
+  const okChars=CHARS.filter(c=>c.e===ROLES[p.r].e);
+  return `<div class="npc${i===active?' active':''}" data-i="${i}">
+   <button type="button" class="dot" data-pick="${i}" style="background:${ROLES[p.r].c};min-height:0;padding:0;border:0" aria-label="Select ${esc(p.name)}">${i+1}</button>
+   <input class="name" id="n${i}" data-f="name" value="${esc(p.name)}" aria-label="Name" maxlength="40">
+   <select id="r${i}" data-f="r" aria-label="Role">${t.roles.concat(t.roles.includes(p.r)?[]:[p.r]).map(r=>`<option value="${r}"${r===p.r?' selected':''}>${ROLES[r].l}</option>`).join('')}</select>
+   <select id="c${i}" data-f="c" aria-label="Character">${(okChars.some(c=>c.k===p.c)?okChars:CHARS).map(c=>`<option value="${c.k}"${c.k===p.c?' selected':''}>${esc(c.l)}</option>`).join('')}</select>
+   <button type="button" class="del" data-del="${i}" aria-label="Remove ${esc(p.name)}">Remove</button>
+   <div class="pos">X <input type="number" step="0.5" id="x${i}" data-f="x" value="${p.x}" aria-label="X"> Z <input type="number" step="0.5" id="z${i}" data-f="z" value="${p.z}" aria-label="Z">
+    Faces <select id="o${i}" data-f="rot" aria-label="Faces" style="width:auto">${[[180,'you'],[0,'away'],[90,'right'],[-90,'left']].map(([v,l])=>`<option value="${v}"${+p.rot===v?' selected':''}>${l}</option>`).join('')}</select></div>
+  </div>`}).join('');
+}
+function renderMap(){
+ const svg=$('map'),s=sp(),a=s.a,P=s.p;
+ const xs=[P[0],a[0],a[1],...st.npcs.map(n=>n.x)],zs=[P[2],a[2],a[3],...st.npcs.map(n=>n.z)];
+ const cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2;
+ const span=Math.max(24,Math.max(...xs)-Math.min(...xs)+10,Math.max(...zs)-Math.min(...zs)+10);
+ const k=600/span,X=x=>300+(x-cx)*k,Y=z=>300-(z-cz)*k;
+ svg.dataset.k=k;svg.dataset.cx=cx;svg.dataset.cz=cz;
+ let g='';
+ const step=span>60?10:5;
+ for(let v=Math.ceil((cx-span/2)/step)*step;v<=cx+span/2;v+=step)g+=`<line x1="${X(v)}" y1="0" x2="${X(v)}" y2="600" stroke="var(--grid)" stroke-width="1"/>`;
+ for(let v=Math.ceil((cz-span/2)/step)*step;v<=cz+span/2;v+=step)g+=`<line x1="0" y1="${Y(v)}" x2="600" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
+ g+=`<rect x="${X(a[0])}" y="${Y(a[3])}" width="${(a[1]-a[0])*k}" height="${(a[3]-a[2])*k}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="8 6" rx="6"/>`;
+ g+=`<text x="${X(a[0])+6}" y="${Y(a[3])+18}" fill="var(--red)" font-size="14" font-family="Inter,sans-serif">Tested area</text>`;
+ const arrow=(x,z,rot,col,r)=>{const ang=(+rot)*Math.PI/180,dx=Math.sin(ang),dz=Math.cos(ang);
+  return `<line x1="${X(x)}" y1="${Y(z)}" x2="${X(x)+dx*(r+12)}" y2="${Y(z)-dz*(r+12)}" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`};
+ if(st.type==='follow'){const t=st.npcs.find(n=>n.r==='target');if(t)g+=`<circle cx="${X(t.x)}" cy="${Y(t.z)}" r="${st.frange*k}" fill="#2f7ab8" fill-opacity=".08" stroke="#2f7ab8" stroke-dasharray="4 4"/>`}
+ st.npcs.forEach((n,i)=>{const c=ROLES[n.r].c,on=i===active;
+  g+=arrow(n.x,n.z,n.rot,c,11)+`<circle cx="${X(n.x)}" cy="${Y(n.z)}" r="${on?15:12}" fill="${c}" stroke="${on?'var(--ink)':'#fff'}" stroke-width="${on?3:2}"/>`+
+  `<text x="${X(n.x)}" y="${Y(n.z)+5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="700" font-family="Inter,sans-serif">${i+1}</text>`+
+  `<text x="${X(n.x)+18}" y="${Y(n.z)+5}" fill="var(--ink)" font-size="13" font-family="Inter,sans-serif">${esc(n.name)}</text>`});
+ g+=arrow(P[0],P[2],st.prot,'var(--ink)',13)+`<circle cx="${X(P[0])}" cy="${Y(P[2])}" r="13" fill="var(--ink)"/><text x="${X(P[0])}" y="${Y(P[2])+5}" text-anchor="middle" fill="var(--bg)" font-size="12" font-weight="700" font-family="Inter,sans-serif">YOU</text>`;
+ g+=`<text x="12" y="588" fill="var(--mute)" font-size="13" font-family="Inter,sans-serif">Grid: ${step} m · up = forward (+Z)</text>`;
+ svg.innerHTML=g;
+ $('maptitle').textContent=`Map · ${SCENES.find(x=>x.id===st.scene).l}`;
+}
+function renderOut(){
+ const c=checks();
+ $('checks').innerHTML=c.length?c.map(x=>`<li class="bad">${esc(x)}</li>`).join(''):'<li class="good">Ready: this mission follows every rule the game checks.</li>';
+ $('out').textContent=JSON.stringify(mission(),null,2);
+}
+function all(){renderForm();renderMap();renderOut();save()}
+function light(){renderMap();renderOut();save()}
+
+// ---- Events ----
+function placeNew(r){
+ const a=sp().a,c=st.npcs.length,cx=(a[0]+a[1])/2,cz=(a[2]+a[3])/2;
+ const x=Math.max(a[0],Math.min(a[1],cx+((c%3)-1)*3)),z=Math.max(a[2],Math.min(a[3],cz+Math.floor(c/3)*3-3));
+ const c0=CHARS.find(k=>k.e===ROLES[r].e&&(r!=='informant'||k.k==='doctor')&&(r!=='target'||k.k==='captain')&&(r!=='suspect'||k.k==='guard'));
+ st.npcs.push({name:`${ROLES[r].l} ${st.npcs.filter(n=>n.r===r).length+1}`,c:c0.k,r,x:+x.toFixed(1),z:+z.toFixed(1),rot:180});
+ active=st.npcs.length-1;all();
+}
+function retype(k){
+ st.type=k;const t=type();
+ const conv={target:{investigate:'suspect',talk:'informant',rescue:'guard'},suspect:{assassinate:'target',follow:'target',talk:'informant',rescue:'guard'},
+  informant:{assassinate:'civilian',follow:'civilian',investigate:'civilian',rescue:'prisoner'},prisoner:{assassinate:'civilian',follow:'civilian',investigate:'civilian',talk:'informant'}};
+ st.npcs.forEach(n=>{if(!t.roles.includes(n.r)){const r=conv[n.r]?.[k]||'civilian';n.r=r;if(ROLES[r].e!==ch(n.c).e)n.c=ROLES[r].e?'guard':(r==='informant'?'doctor':'civilian_male')}});
+ // Every type has one role it can't do without: promote someone to it, or add them.
+ const key={assassinate:'target',follow:'target',investigate:'suspect',talk:'informant',rescue:'prisoner'}[k];
+ if(!st.npcs.some(n=>n.r===key)){
+  const fighter=ROLES[key].e,pool=st.npcs.filter(n=>ch(n.c).e===fighter&&n.r!==key);
+  const pick=pool.find(n=>n.c==='captain'||n.c==='doctor')||pool[0];
+  if(pick){pick.r=key;active=st.npcs.indexOf(pick)}else{placeNew(key);return}
+ }
+ all();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t)return retype(b.dataset.t);
+ if(b.dataset.add)return placeNew(b.dataset.add);
+ if(b.dataset.del!==undefined){st.npcs.splice(+b.dataset.del,1);active=Math.max(0,Math.min(active,st.npcs.length-1));return all()}
+ if(b.dataset.pick!==undefined){active=+b.dataset.pick;renderNpcs();return renderMap()}
+});
+$('npcs').addEventListener('input',e=>{
+ const f=e.target.dataset.f,row=e.target.closest('.npc');if(!f||!row)return;const i=+row.dataset.i,p=st.npcs[i];
+ if(f==='name')p.name=e.target.value||'Unnamed';
+ else if(f==='x'||f==='z'){const v=parseFloat(e.target.value);if(!isNaN(v))p[f]=v}
+ else if(f==='rot')p.rot=+e.target.value;
+ active=i;light();
+});
+$('npcs').addEventListener('change',e=>{
+ const f=e.target.dataset.f,row=e.target.closest('.npc');if(!f||!row)return;const i=+row.dataset.i,p=st.npcs[i];
+ if(f==='r'){p.r=e.target.value;if(ROLES[p.r].e!==ch(p.c).e)p.c=ROLES[p.r].e?'guard':'civilian_male';active=i;all()}
+ else if(f==='c'){p.c=e.target.value;active=i;all()}
+});
+$('map').addEventListener('click',e=>{
+ if(!st.npcs.length)return;
+ const svg=$('map'),r=svg.getBoundingClientRect(),k=+svg.dataset.k;
+ const vx=(e.clientX-r.left)*600/r.width,vy=(e.clientY-r.top)*600/r.height;
+ const p=st.npcs[active];p.x=Math.round(((vx-300)/k+ +svg.dataset.cx)*2)/2;p.z=Math.round((-(vy-300)/k+ +svg.dataset.cz)*2)/2;
+ renderNpcs();light();
+});
+$('title').addEventListener('input',e=>{st.title=e.target.value;if(!idTouched){st.mid=slug(st.title);$('mid').value=st.mid}light()});
+$('mid').addEventListener('input',e=>{idTouched=true;st.mid=e.target.value.trim();light()});
+$('brief').addEventListener('input',e=>{st.brief=e.target.value;light()});
+$('slot').addEventListener('change',e=>{st.slot=e.target.value;light()});
+$('scene').addEventListener('change',e=>{st.scene=e.target.value;const sp0=spawnsFor(st.scene)[0];st.spawn=sp0.i;st.prot=sp0.p[3];
+ const a=sp0.a;st.npcs.forEach((n,i)=>{n.x=+((a[0]+a[1])/2+((i%3)-1)*3).toFixed(1);n.z=+((a[2]+a[3])/2+Math.floor(i/3)*3-3).toFixed(1)});all()});
+$('spawn').addEventListener('change',e=>{st.spawn=+e.target.value;st.prot=sp().p[3];all()});
+$('prot').addEventListener('change',e=>{st.prot=+e.target.value;light()});
+['frange','fsec','flost','coins','xp'].forEach(id=>$(id).addEventListener('input',e=>{st[id]=+e.target.value;light()}));
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copymsg').textContent='Copied. Paste it into a file named '+st.mid+'.json.'}catch(err){$('copymsg').textContent='Copy was blocked here: select the text below and copy it by hand.'}});
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+if(framed)$('dl').hidden=true;
+$('dl').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('out').textContent],{type:'application/json'}));a.download=st.mid+'.json';a.click();URL.revokeObjectURL(a.href)});
+$('openbtn').addEventListener('click',()=>$('load').click());
+$('load').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const m=JSON.parse(await f.text());const key=`${m.region}:${m.mood}`;
+  const sc=SCENES.find(s=>s.id===key)?key:st.scene;const sps=spawnsFor(sc);
+  const near=sps.reduce((b,p)=>Math.hypot(p.p[0]-(m.playerSpawn?.x??0),p.p[2]-(m.playerSpawn?.z??0))<Math.hypot(b.p[0]-(m.playerSpawn?.x??0),b.p[2]-(m.playerSpawn?.z??0))?p:b,sps[0]);
+  const tk=TYPES.some(t=>t.k===m.missionType)?m.missionType:(m.objectiveKind==='Interaction'?'talk':'assassinate');
+  const list=(m.npcs||m.targets||[]).map(n=>{const c=n.character&&ch(n.character)?n.character:(CHARS.find(c=>c.g===n.guid)||ch('guard')).k;
+   const r=n.role&&ROLES[n.role]?n.role:(n.isTarget===false?(ch(c).e?'guard':'civilian'):'target');
+   return{name:String(n.name||'Person'),c,r,x:+n.x||0,z:+n.z||0,rot:+n.rot||180}});
+  st={title:String(m.title||m.missionId||''),mid:String(m.missionId||''),brief:String(m.briefing||''),slot:['both','story_0015','story_crows_01'].includes(m.targetSlot)?m.targetSlot:'both',
+   scene:sc,spawn:near.i,prot:+(m.playerSpawn?.rot??0),type:tk,coins:+(m.rewards?.coins??800),xp:+(m.rewards?.xp??1500),
+   frange:+(m.follow?.range??15),fsec:+(m.follow?.seconds??60),flost:+(m.follow?.lostSeconds??10),npcs:list};
+  idTouched=true;active=0;all();$('copymsg').textContent='Opened '+f.name+'.';
+ }catch(err){$('copymsg').textContent='That file is not a mission JSON.'}
+ e.target.value='';
+});
+$('reset').addEventListener('click',()=>{st=example();idTouched=false;active=0;all();$('copymsg').textContent='Back to the example mission.'});
+
+fillStatic();st=load();idTouched=st.mid!==slug(st.title);all();
+}
+</script>
+</body>
+</html>

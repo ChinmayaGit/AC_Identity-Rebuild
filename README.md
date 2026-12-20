@@ -1,5 +1,9 @@
 # Assassin's Creed Identity — Offline Rebuild & Server Emulation
 
+[![Join our Discord](https://img.shields.io/badge/Discord-Join%20the%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/vPc5QbRXK)
+
+> 💬 **Join the [Discord server](https://discord.gg/vPc5QbRXK)** to share mission ideas, design and test custom missions, report bugs, and help build the project.
+
 A comprehensive preservation and offline emulation project for **Assassin's Creed Identity (v2.8.2)** on Android. This project reverse-engineers the game's network architecture, emulates the decommissioned Ubisoft backend services, patches online DRM/discovery checks, and provides an on-device Companion Server with full level management and custom mission creation capabilities.
 
 ---
@@ -279,27 +283,38 @@ Custom missions are automatically compiled into Google Protobuf binaries on-devi
 2. **Italy — A Murder of Crows (`story_crows_01`)**: Tap **Italy** on the Animus map and enter Mission 1.
 Your custom mission loads and plays immediately in either location!
 
-### 3. Creating Missions with AI (ChatGPT, Claude, Gemini)
-1. In the **Guide & Assets** tab of the server app (or from this repository), tap **Download Package** to get:
-   - `SKILL.md`: The autonomous mission creator agent skill.
-   - `INSTRUCTIONS.md`: Progressive interview protocol guiding the AI step-by-step.
-   - `AC_IDENTITY_ASSETS_GUIDE.pdf`: 3-page printable encyclopedia of all historical maps, characters, animals, props, and rooftop tailing mechanics.
-   - `sample_mission.json`: Working template.
-2. Upload `SKILL.md` and `INSTRUCTIONS.md` to your AI chat.
-3. The AI will interview you step-by-step:
-   - **Slot**: Contracts, Italy, or Both.
-   - **Location**: Firenze Palazzo, Firenze Santa Croce, Roma Colosseo, Monteriggioni, or Forlì.
-   - **Mood / Time**: Daytime, Nighttime, Dusk, or Foggy.
-   - **Objective**:
-     - *Assassinate / Eliminate*: Borgia Captains, Templars, Spies.
-     - *Protect / Escort*: King, Duke, Maid, Courtesan, Courier.
-     - *Tail / Follow / Spy*: Rooftop and street pursuit (maintaining 15m–40m distance, leaping beams, stealth blending, or silently assassinating alerted guards before alarms sound).
-   - **Cast & Characters**: Nobles, Kings, Maids, Crossbowmen, Brutes, Agile Scouts.
-4. The AI outputs a verified, collision-safe `mission.json`.
-5. In the Companion App -> **Upload** tab -> select your file -> Play in AC Identity!
+### 3. Building a Mission (no coding needed)
+**Option A: Mission Builder page (easiest).** Open [`skills/ac-identity-mission-creator/mission_builder.html`](skills/ac-identity-mission-creator/mission_builder.html) in any browser (it is also included in the package the app exports). Everything is picked from lists:
+- **Name & story**: title, briefing, and slot (Contracts, Italy, or both).
+- **Place & start point**: 6 places with tested start points, time of day/weather, and which way the player faces.
+- **Mission type**: assassinate, rescue, investigate, talk *(experimental)*, follow *(experimental)*.
+- **People**: add targets, bodyguards, suspects, decoys, prisoners, informants and crowd, and pick each character. Drag them into place by clicking the top-down map.
+- **Rewards**.
+
+The page checks your mission against the game's rules as you go. Then copy or download the JSON.
+
+**Option B: With AI (ChatGPT, Claude, Gemini).** In the app's **Guide & Assets** tab tap **Download Package**, then upload `SKILL.md`, `INSTRUCTIONS.md` and `CUSTOM_MISSION_SPEC.md` to your AI chat. The AI interviews you step by step and outputs the mission JSON.
+
+**What a custom mission can do**
+
+| Type | What the player does | Status |
+|---|---|---|
+| Assassinate | Kill one or more targets (fighters only) | Works |
+| Rescue | Kill the captors guarding a prisoner | Works |
+| Investigate | Find and identify the real suspect in a group | Works |
+| Talk | Walk up to an informant and talk to them | Experimental |
+| Follow | Stay within range of a person for a set time | Experimental |
+
+Not possible yet: escort/protect, stealing, chases, timed races, animals. See [`SKILL.md`](skills/ac-identity-mission-creator/SKILL.md) for the full rules.
+
+**Play it:** Companion App → **Upload** tab → select the `.json` → play from **Contracts**, or **Italy → A Murder of Crows → Mission 1**.
 
 ### 4. Compiling via CLI
-You can also compile custom missions to binary `.bin` files on your computer using `AcierOfflineServer`:
+To check a mission on your computer with the same compiler the app uses:
+```bash
+cd offline/companion_server && dart run tool/compile_mission.dart <mission.json> [out.bin]
+```
+It prints any warnings and a summary of what will be built. The older .NET tool still works for assassinate and talk missions:
 ```bash
 dotnet run --project offline/AcierOfflineServer -- --build-mission <path_to_mission.json> <output_dir>
 ```

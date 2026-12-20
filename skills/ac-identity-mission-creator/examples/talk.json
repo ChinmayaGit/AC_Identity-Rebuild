@@ -1,0 +1,57 @@
+{
+  "missionId": "word_from_the_colosseum",
+  "title": "Word from the Colosseum",
+  "briefing": "A doctor who treats the guards of the Colosseum has heard where the Crows will strike next. Meet him before his patients notice he is gone.",
+  "objective": "Meet the doctor.",
+  "missionType": "talk",
+  "targetSlot": "both",
+  "region": "Roma_Coloseum",
+  "mood": "Afternoon",
+  "scene": "Roma_Coloseum_Afternoon",
+  "locationName": "Roma",
+  "playerSpawn": {
+    "x": 0,
+    "y": 1,
+    "z": -15,
+    "rot": 0
+  },
+  "npcs": [
+    {
+      "name": "The doctor",
+      "character": "doctor",
+      "guid": "8047c14a-4ff1-4963-83a5-e900baa60dd5",
+      "role": "informant",
+      "isTarget": true,
+      "x": 4,
+      "y": 0.5,
+      "z": -6,
+      "rot": -90
+    },
+    {
+      "name": "Pilgrim",
+      "character": "civilian_male",
+      "guid": "ntt_44fd8a65",
+      "role": "civilian",
+      "isTarget": false,
+      "x": -3,
+      "y": 0.5,
+      "z": -4,
+      "rot": 90
+    },
+    {
+      "name": "Guard on watch",
+      "character": "guard",
+      "guid": "ntt_0c585da4",
+      "role": "guard",
+      "isTarget": false,
+      "x": 2,
+      "y": 0.5,
+      "z": 4,
+      "rot": 180
+    }
+  ],
+  "rewards": {
+    "coins": 600,
+    "xp": 1200
+  }
+}

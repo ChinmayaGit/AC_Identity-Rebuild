@@ -1,0 +1,79 @@
+{
+  "missionId": "chains_of_santa_croce",
+  "title": "Chains of Santa Croce",
+  "briefing": "Slavers hold a young inventor in the shadow of the basilica, waiting for a buyer. Break their hold before the cart arrives.",
+  "objective": "Free the inventor by defeating the captors.",
+  "missionType": "rescue",
+  "targetSlot": "both",
+  "region": "Firenze_SantaCroce",
+  "mood": "Sunny",
+  "scene": "Firenze_santacroce_sunny",
+  "locationName": "Firenze",
+  "playerSpawn": {
+    "x": 0,
+    "y": 1,
+    "z": -10,
+    "rot": 0
+  },
+  "npcs": [
+    {
+      "name": "Young inventor",
+      "character": "civilian_male",
+      "guid": "ntt_44fd8a65",
+      "role": "prisoner",
+      "isTarget": false,
+      "x": -4,
+      "y": 0.5,
+      "z": 6,
+      "rot": 90
+    },
+    {
+      "name": "Slaver captain",
+      "character": "captain",
+      "guid": "ntt_bd49bc5f",
+      "role": "guard",
+      "isTarget": true,
+      "x": 0,
+      "y": 0.5,
+      "z": 10,
+      "rot": 180
+    },
+    {
+      "name": "Slaver",
+      "character": "guard",
+      "guid": "ntt_0c585da4",
+      "role": "guard",
+      "isTarget": true,
+      "x": -5,
+      "y": 0.5,
+      "z": 9,
+      "rot": 90
+    },
+    {
+      "name": "Slaver brute",
+      "character": "brute",
+      "guid": "ntt_6d68817b",
+      "role": "guard",
+      "isTarget": true,
+      "x": 4,
+      "y": 0.5,
+      "z": 9,
+      "rot": -90
+    },
+    {
+      "name": "Market woman",
+      "character": "civilian_female",
+      "guid": "ntt_2cccad34",
+      "role": "civilian",
+      "isTarget": false,
+      "x": 4,
+      "y": 0.5,
+      "z": -2,
+      "rot": 90
+    }
+  ],
+  "rewards": {
+    "coins": 800,
+    "xp": 1500
+  }
+}

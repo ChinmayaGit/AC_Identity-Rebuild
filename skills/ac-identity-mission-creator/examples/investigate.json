@@ -1,0 +1,79 @@
+{
+  "missionId": "a_face_in_the_crowd",
+  "title": "A Face in the Crowd",
+  "briefing": "A Templar agent walks the village streets dressed as a guard of the Auditore. Only the eagle sees what the eye cannot.",
+  "objective": "Use Eagle Vision to find the Templar agent in the crowd.",
+  "missionType": "investigate",
+  "targetSlot": "both",
+  "region": "Monteriggioni",
+  "mood": "Daytime",
+  "scene": "MonteRiggioni_DayTime",
+  "locationName": "Monteriggioni",
+  "playerSpawn": {
+    "x": 0,
+    "y": 1,
+    "z": -10,
+    "rot": 0
+  },
+  "npcs": [
+    {
+      "name": "Templar agent",
+      "character": "guard",
+      "guid": "ntt_0c585da4",
+      "role": "suspect",
+      "isTarget": true,
+      "x": 1,
+      "y": 0.5,
+      "z": 8,
+      "rot": 180
+    },
+    {
+      "name": "Villager",
+      "character": "civilian_male",
+      "guid": "ntt_44fd8a65",
+      "role": "civilian",
+      "isTarget": false,
+      "x": -2,
+      "y": 0.5,
+      "z": 6,
+      "rot": 45
+    },
+    {
+      "name": "Villager",
+      "character": "civilian_female",
+      "guid": "ntt_2cccad34",
+      "role": "civilian",
+      "isTarget": false,
+      "x": 3,
+      "y": 0.5,
+      "z": 6,
+      "rot": -45
+    },
+    {
+      "name": "Doctor",
+      "character": "doctor",
+      "guid": "8047c14a-4ff1-4963-83a5-e900baa60dd5",
+      "role": "civilian",
+      "isTarget": false,
+      "x": -1,
+      "y": 0.5,
+      "z": 10,
+      "rot": 135
+    },
+    {
+      "name": "Courtesan",
+      "character": "courtesan",
+      "guid": "f2ca13ef-9d66-49c2-8734-eecd97f595a4",
+      "role": "civilian",
+      "isTarget": false,
+      "x": 2,
+      "y": 0.5,
+      "z": 11,
+      "rot": -135
+    }
+  ],
+  "rewards": {
+    "coins": 800,
+    "xp": 1500
+  }
+}

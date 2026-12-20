@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AC Identity mission builder</title>
+<meta name="claude:search" content="A point-and-click mission builder for the offline Assassin's Creed Identity Companion Server. Pick a city and time of day, then place the player, characters and treasure chests on the game's real top-down city map, with streets, rooftops and covered places marked and heights taken from the game's walkable ground. Mission types include assassinate, rescue, investigate, talk, follow and steal from a chest. It checks the mission against the game's rules and produces the mission JSON to upload in the Companion Server app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f5f2,#131114);--panel:light-dark(#ffffff,#1d1a1f);--ink:light-dark(#17151a,#f1ece6);
+--mute:light-dark(#5d5862,#b3aab3);--line:light-dark(#ddd6cd,#3a343c);--red:light-dark(#a8132a,#ff5d72);
+--redbg:light-dark(#a8132a,#7d0f20);--stone:light-dark(#ece6dd,#29242b);--warn:light-dark(#8a5a00,#ffc46b);
+--warnbg:light-dark(#fff4dc,#3a2c12);--ok:light-dark(#1f6b3a,#7fd8a0);--map:#101012}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--redbg);color:#fff;padding:22px max(4vw,16px) 20px}
+header h1{font:700 clamp(30px,4.4vw,46px)/1.05 Cinzel,Georgia,serif;margin:0 0 6px;letter-spacing:.01em}
+header p{margin:0;max-width:75ch;opacity:.92}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;padding:20px max(4vw,16px) 40px;max-width:1480px;margin:0 auto}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+h2{font:600 20px/1.2 Cinzel,Georgia,serif;margin:0 0 12px}
+h2 span{color:var(--red);margin-right:8px}
+h3{font:600 15px/1.3 Inter,system-ui,sans-serif;margin:16px 0 4px}
+label{display:block;font-weight:500;font-size:14px;margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px 10px;min-height:44px}
+textarea{min-height:76px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:var(--stone);color:var(--ink);cursor:pointer}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.type{text-align:left;padding:12px;border-radius:9px;background:var(--bg);font-weight:400;display:block;width:100%}
+.type b{display:block;font-size:16px;margin-bottom:2px}
+.type small{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+.type.on{border:2px solid var(--red);background:var(--panel)}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--warn);background:var(--warnbg);border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+.item{display:grid;grid-template-columns:32px minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 4px;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;min-height:0;padding:0;border:0}
+.dot.sq{border-radius:5px}
+.item input,.item select{min-height:40px;padding:6px 8px}
+.item .pos{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.item .pos input{width:84px}
+.item .pos select{width:auto}
+.item.active{background:var(--stone);border-radius:8px}
+.where{font-size:13px;color:var(--mute)}
+.where.bad{color:var(--warn);font-weight:600}
+@media(max-width:560px){.item{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr)}.item .del{grid-column:3}.item .name{grid-column:2/-1}}
+.mapwrap{position:relative;background:var(--map);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+svg#map{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+svg#map image.cells{image-rendering:pixelated}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.mapbar button{min-width:44px}
+.mapbar label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500}
+.mapbar input[type=checkbox]{width:22px;height:22px;min-height:0}
+.readout{font:13px/1.4 ui-monospace,Menlo,monospace;color:var(--mute);min-height:20px;margin-top:6px}
+.placing{font-size:15px;margin:0 0 8px}
+.placing b{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend i.sq{border-radius:2px}
+.checks{list-style:none;padding:0;margin:0}
+.checks li{padding:8px 10px;border-radius:7px;margin-bottom:6px;font-size:15px}
+.checks .bad{background:var(--warnbg);color:var(--warn)}
+.checks .good{color:var(--ok)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;max-height:420px;overflow:auto;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.steps{margin:0;padding-left:20px}.steps li{margin-bottom:6px}
+.sticky{position:sticky;top:12px}
+@media(max-width:1000px){.sticky{position:static}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mission builder</h1>
+  <p>Build a custom mission for the offline Assassin's Creed Identity on the game's real city maps. Pick a place, put yourself, the people and any chests on the map, then copy the JSON into the Companion Server's <b>Upload</b> tab.</p>
+</header>
+<main>
+<div>
+  <section>
+    <h2><span>1</span>Name and story</h2>
+    <div class="row">
+      <div><label for="title">Mission title</label><input id="title" maxlength="60"></div>
+      <div><label for="mid">Mission ID</label><input id="mid" maxlength="40" spellcheck="false"></div>
+    </div>
+    <p class="hint">The ID is made from the title. Lower-case letters, numbers and _ only.</p>
+    <label for="brief">Briefing</label>
+    <textarea id="brief" maxlength="600"></textarea>
+    <label for="slot">Where it plays in the game</label>
+    <select id="slot">
+      <option value="both">Both: Contracts and Italy mission 1</option>
+      <option value="story_0015">Contracts (main menu)</option>
+      <option value="story_crows_01">Italy, A Murder of Crows, mission 1</option>
+    </select>
+  </section>
+
+  <section>
+    <h2><span>2</span>Place and start point</h2>
+    <div class="row">
+      <div><label for="scene">City and time of day</label><select id="scene"></select></div>
+      <div><label for="start">Start point</label><select id="start"></select></div>
+    </div>
+    <p class="hint" id="startnote"></p>
+    <label for="prot">You face</label>
+    <select id="prot">
+      <option value="0">North (up on the map)</option>
+      <option value="90">East (right)</option>
+      <option value="180">South (down)</option>
+      <option value="-90">West (left)</option>
+    </select>
+  </section>
+
+  <section>
+    <h2><span>3</span>Mission type</h2>
+    <div class="types" id="types"></div>
+    <div id="followbox" hidden>
+      <div class="row">
+        <div><label for="frange">Stay within (metres)</label><input id="frange" type="number" min="5" max="60" step="1"></div>
+        <div><label for="fsec">For (seconds)</label><input id="fsec" type="number" min="10" max="600" step="5"></div>
+        <div><label for="flost">Lost after (seconds)</label><input id="flost" type="number" min="3" max="60" step="1"></div>
+      </div>
+      <p class="hint">The player wins by staying near the target for the whole time, and fails if the target is out of range for longer than "lost after".</p>
+    </div>
+    <p class="hint" id="stealnote" hidden>Hide the key, letter or treasure in a chest. The player wins by opening every real chest. Decoy chests are empty: opening one shows "This Chest is empty!". Put chests in courtyards, under arcades (blue on the map) or on rooftops, and guards around them.</p>
+  </section>
+
+  <section>
+    <h2><span>4</span>People and chests</h2>
+    <div class="bar" id="addbar"></div>
+    <div id="items"></div>
+    <p class="hint">Select someone (or a chest, or yourself), then tap the map to move them there. Heights come from the game's walkable ground, so nobody ends up inside a wall.</p>
+  </section>
+
+  <section>
+    <h2><span>5</span>Rewards</h2>
+    <div class="row">
+      <div><label for="coins">Coins</label><input id="coins" type="number" min="0" max="5000" step="50"></div>
+      <div><label for="xp">XP</label><input id="xp" type="number" min="0" max="10000" step="100"></div>
+    </div>
+  </section>
+</div>
+
+<div>
+  <div class="sticky">
+  <section>
+    <h2 id="maptitle">Map</h2>
+    <p class="placing" id="placing"></p>
+    <div class="mapbar">
+      <button type="button" id="zin" aria-label="Zoom in">+</button>
+      <button type="button" id="zout" aria-label="Zoom out">−</button>
+      <button type="button" id="zfit">Fit mission</button>
+      <button type="button" id="zall">Whole city</button>
+      <label><input type="checkbox" id="showcells" checked> Show where people can stand</label>
+    </div>
+    <div class="mapwrap"><svg id="map" viewBox="0 0 600 600" role="img" aria-label="Top-down city map with the player, people and chests"></svg></div>
+    <div class="readout" id="readout" aria-live="polite">Drag to move the map, pinch or scroll to zoom, tap to place.</div>
+    <div class="legend">
+      <span><i style="background:#2ea05a"></i>Street</span>
+      <span><i class="sq" style="background:#e6961e"></i>Raised: roof, wall top, terrace</span>
+      <span><i class="sq" style="background:#3278dc"></i>Under a roof: arcade, passage, room</span>
+      <span><i style="background:#fff;border:2px solid #111"></i>You</span>
+      <span><i style="background:#c81d36"></i>Target / suspect</span>
+      <span><i style="background:#9a6a3c"></i>Guard</span>
+      <span><i style="background:#2f7ab8"></i>Prisoner / informant</span>
+      <span><i style="background:#8d8792"></i>Civilian</span>
+      <span><i class="sq" style="background:#d4a017"></i>Chest</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Checks</h2>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <section>
+    <h2>Mission file</h2>
+    <div class="bar">
+      <button class="primary" id="copy">Copy JSON</button>
+      <button id="dl">Download .json</button>
+      <button id="openbtn">Open a mission file</button>
+      <input id="load" type="file" accept=".json,application/json" hidden aria-label="Open a mission file">
+      <button id="reset">Start over</button>
+    </div>
+    <p class="hint" id="copymsg" aria-live="polite"></p>
+    <pre id="out"></pre>
+    <h2 style="margin-top:16px">Put it in the game</h2>
+    <ol class="steps">
+      <li>Save the JSON as <b>&lt;mission ID&gt;.json</b> on your phone (copy it into a text file, or use Download where it works).</li>
+      <li>Open <b>AC Identity Server</b> → <b>Upload</b> → <b>Upload File</b> and pick the file.</li>
+      <li>Start the game from the server and open <b>Contracts</b>, or <b>Italy</b> → mission 1, depending on "Where it plays".</li>
+    </ol>
+  </section>
+  </div>
+</div>
+</main>
+
+<script id="mapdata" type="application/json">{"maps":{},"scenes":{}}</script>
+<script>
+{
+// ---- Game data (matches offline/companion_server/lib/mission_compiler.dart) ----
+const CHARS=[
+ {k:'captain',g:'ntt_bd49bc5f',l:'Borgia captain',e:true},
+ {k:'guard',g:'ntt_0c585da4',l:'Guard (sword)',e:true},
+ {k:'crossbow',g:'ntt_ed443896',l:'Crossbowman',e:true},
+ {k:'brute',g:'ntt_6d68817b',l:'Brute (heavy)',e:true},
+ {k:'civilian_male',g:'ntt_44fd8a65',l:'Townsman',e:false},
+ {k:'civilian_female',g:'ntt_2cccad34',l:'Townswoman',e:false},
+ {k:'doctor',g:'8047c14a-4ff1-4963-83a5-e900baa60dd5',l:'Doctor',e:false},
+ {k:'courtesan',g:'f2ca13ef-9d66-49c2-8734-eecd97f595a4',l:'Courtesan',e:false}];
+const ch=k=>CHARS.find(c=>c.k===k);
+// u: never tried in game yet.
+const SCENES=[
+ {id:'Monteriggioni:Daytime',l:'Monteriggioni, day',scene:'MonteRiggioni_DayTime',loc:'Monteriggioni'},
+ {id:'Monteriggioni:Nighttime',l:'Monteriggioni, night',scene:'MonteRiggioni_NightTime',loc:'Monteriggioni'},
+ {id:'Firenze_Palazzo:Daytime',l:'Florence, Palazzo, day',scene:'Firenze_palazzo_daytime',loc:'Firenze'},
+ {id:'Firenze_Palazzo:Nighttime',l:'Florence, Palazzo, night',scene:'Firenze_palazzo_nighttime',loc:'Firenze'},
+ {id:'Firenze_SantaCroce:Sunny',l:'Florence, Santa Croce, sunny',scene:'Firenze_santacroce_sunny',loc:'Firenze'},
+ {id:'Firenze_SantaCroce:Stormy',l:'Florence, Santa Croce, storm',scene:'Firenze_santacroce_stormy',loc:'Firenze',u:1},
+ {id:'Firenze_SantaCroce:Daytime',l:'Florence, Santa Croce, tutorial (small area)',scene:'Firenze_santacroce_Tutorial',loc:'Firenze',u:1},
+ {id:'Roma_Coloseum:Afternoon',l:'Rome, Colosseum, afternoon',scene:'Roma_Coloseum_Afternoon',loc:'Roma'},
+ {id:'Roma_Coloseum:Foggy',l:'Rome, Colosseum, fog',scene:'Roma_Coloseum_Foggy',loc:'Roma'},
+ {id:'Roma_SanAngelo:Overcast',l:"Rome, Castel Sant'Angelo, overcast",scene:'Roma_Castello_SantAngelo_Overcast',loc:'Roma',u:1},
+ {id:'Roma_SanAngelo:Stormy',l:"Rome, Castel Sant'Angelo, storm",scene:'Roma_Castello_SantAngelo_stormy',loc:'Roma',u:1},
+ {id:'Forli:Dusk',l:'Forlì, dusk',scene:'Forli_dusk',loc:'Forli'},
+ {id:'Forli:Siege',l:'Forlì, under siege',scene:'Forli_siege',loc:'Forli'}];
+// Named start points from the story missions. They are snapped to walkable
+// ground, so a point that was slightly off still works.
+const STARTS={
+ 'Monteriggioni:Daytime':[['Village street',0,-10,0],['West lane',-5,-15,0]],
+ 'Monteriggioni:Nighttime':[['Village street',8,-6,0]],
+ 'Firenze_Palazzo:Daytime':[['Piazza della Signoria',0,-6,0],['Rooftop over the piazza',-6,-6,0]],
+ 'Firenze_Palazzo:Nighttime':[['Piazza, east side',6,-6,0]],
+ 'Roma_Coloseum:Afternoon':[['Colosseum ring',0,-15,0],['Colosseum, south',0,-20,0]],
+ 'Roma_Coloseum:Foggy':[['Colosseum, east',10,-10,0]],
+ 'Forli:Dusk':[['Rooftop over the street',-2,-40,0],['Fortress courtyard',0,55,0],['East square market',25,-16,90]],
+ 'Forli:Siege':[['Siege lines',10,-30,0]]};
+const TYPES=[
+ {k:'assassinate',l:'Assassinate',d:'Kill every target. Guards protect them.',roles:['target','guard','civilian']},
+ {k:'rescue',l:'Rescue',d:'A prisoner is held by guards. Defeat every captor.',roles:['prisoner','guard','civilian']},
+ {k:'investigate',l:'Investigate',d:'Find the disguised agent in the crowd with Eagle Vision.',roles:['suspect','civilian','guard']},
+ {k:'steal',l:'Steal from a chest',d:'Get the key, letter or treasure from a guarded chest. Add decoy chests to make it harder.',roles:['guard','civilian'],x:1,chests:1},
+ {k:'talk',l:'Meet a contact',d:'Find and talk to an informant.',roles:['informant','civilian','guard'],x:1},
+ {k:'follow',l:'Follow',d:'Tail a target and keep them in range.',roles:['target','guard','civilian'],x:1}];
+const ROLES={target:{l:'Target',c:'#c81d36',e:true},suspect:{l:'Suspect',c:'#c81d36',e:true},guard:{l:'Guard',c:'#9a6a3c',e:true},
+ prisoner:{l:'Prisoner',c:'#2f7ab8',e:false},informant:{l:'Informant',c:'#2f7ab8',e:false},civilian:{l:'Civilian',c:'#8d8792',e:false}};
+const KEYROLE={assassinate:'target',follow:'target',rescue:'guard',investigate:'suspect',talk:'informant',steal:null};
+const FACES=[[180,'south'],[0,'north'],[90,'east'],[-90,'west']];
+const DATA=JSON.parse(document.getElementById('mapdata').textContent);
+
+// ---- Helpers ----
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r1=v=>Math.round(v*10)/10, r2=v=>Math.round(v*100)/100;
+const slug=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,40);
+const KEY='acid-mission-builder-v2',OLDKEY='acid-mission-builder-v1';
+const sceneOf=id=>SCENES.find(s=>s.id===id);
+const type=()=>TYPES.find(t=>t.k===st.type);
+let st,sel={k:'you'},idTouched=false,view=null;
+
+// ---- Walkable ground (navmesh grid, 1 m cells) ----
+const GRIDS={};
+async function inflate(b64){
+ const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+ const s=new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'));
+ return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function loadGrid(sceneName){
+ if(GRIDS[sceneName])return GRIDS[sceneName];
+ const m=DATA.scenes[sceneName];if(!m)return null;
+ const [lo,hi]=await Promise.all([inflate(m.lo),inflate(m.hi)]);
+ const g={m,lo,hi,w:m.w,h:m.h};
+ // Classify cells: 1 street, 2 raised, 3 floor under a roof.
+ const n=g.w*g.h,H=new Float32Array(n),kind=new Uint8Array(n),R=12;
+ for(let i=0;i<n;i++)H[i]=lo[i]===255?Infinity:m.base+lo[i]*m.step;
+ const tmp=new Float32Array(n),mn=new Float32Array(n);
+ for(let z=0;z<g.h;z++)for(let x=0;x<g.w;x++){let v=Infinity;for(let d=Math.max(0,x-R);d<=Math.min(g.w-1,x+R);d++)v=Math.min(v,H[z*g.w+d]);tmp[z*g.w+x]=v}
+ for(let x=0;x<g.w;x++)for(let z=0;z<g.h;z++){let v=Infinity;for(let d=Math.max(0,z-R);d<=Math.min(g.h-1,z+R);d++)v=Math.min(v,tmp[d*g.w+x]);mn[z*g.w+x]=v}
+ for(let i=0;i<n;i++){if(lo[i]===255)continue;const l=H[i],h=m.base+hi[i]*m.step;kind[i]=h-l>=2?3:(l-mn[i]>2.5?2:1)}
+ g.kind=kind;
+ const cv=document.createElement('canvas');cv.width=g.w;cv.height=g.h;const cx=cv.getContext('2d'),img=cx.createImageData(g.w,g.h);
+ const COL=[null,[46,160,90,120],[230,150,30,150],[50,120,220,200]];
+ for(let z=0;z<g.h;z++)for(let x=0;x<g.w;x++){const k=kind[z*g.w+x];if(!k)continue;const o=((g.h-1-z)*g.w+x)*4,c=COL[k];img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=c[3]}
+ cx.putImageData(img,0,0);g.url=cv.toDataURL();
+ return GRIDS[sceneName]=g;
+}
+const grid=()=>GRIDS[sceneOf(st.scene).scene]||null;
+function cell(x,z,g=grid()){
+ if(!g)return null;const gx=Math.floor(x-g.m.b[0]),gz=Math.floor(z-g.m.b[1]);
+ if(gx<0||gz<0||gx>=g.w||gz>=g.h)return null;const i=gz*g.w+gx;if(g.lo[i]===255)return null;
+ return{lo:g.m.base+g.lo[i]*g.m.step,hi:g.m.base+g.hi[i]*g.m.step,kind:g.kind[i]};
+}
+// Nearest walkable cell centre within maxR metres.
+function snap(x,z,maxR=4,g=grid()){
+ if(!g)return{x,z};if(cell(x,z,g))return{x,z};
+ let best=null;const gx=Math.floor(x-g.m.b[0]),gz=Math.floor(z-g.m.b[1]);
+ for(let r=1;r<=maxR&&!best;r++)for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){
+  if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;const cx=gx+dx,cz=gz+dz;if(cx<0||cz<0||cx>=g.w||cz>=g.h||g.lo[cz*g.w+cx]===255)continue;
+  const px=g.m.b[0]+cx+.5,pz=g.m.b[1]+cz+.5,d=Math.hypot(px-x,pz-z);if(!best||d<best.d)best={x:r1(px),z:r1(pz),d}}
+ return best?{x:best.x,z:best.z}:null;
+}
+// A street cell near the middle of the walkable area.
+function middle(g=grid()){
+ if(!g)return{x:0,z:0};let sx=0,sz=0,n=0;
+ for(let i=0;i<g.w*g.h;i++)if(g.kind[i]===1){sx+=i%g.w;sz+=Math.floor(i/g.w);n++}
+ const mx=sx/n,mz=sz/n;let best=0,bd=Infinity;
+ for(let i=0;i<g.w*g.h;i++)if(g.kind[i]===1){const d=Math.hypot(i%g.w-mx,Math.floor(i/g.w)-mz);if(d<bd){bd=d;best=i}}
+ return{x:r1(g.m.b[0]+best%g.w+.5),z:r1(g.m.b[1]+Math.floor(best/g.w)+.5)};
+}
+const KINDTXT=['','street','raised ground (roof, wall top or terrace)','floor under a roof'];
+function heightOf(p){const c=cell(p.x,p.z);if(!c)return null;return c.kind===3&&p.lvl==='roof'?c.hi:c.lo}
+function whereText(p){
+ const c=cell(p.x,p.z);if(!grid())return'';if(!c)return'Nobody can stand here';
+ if(c.kind===3)return p.lvl==='roof'?`On the roof, ${r1(c.hi)} m (floor below: ${r1(c.lo)} m)`:`Inside / under a roof, ${r1(c.lo)} m (roof above: ${r1(c.hi)} m)`;
+ return`${c.kind===2?'Raised ground':'Street'}, ${r1(c.lo)} m`;
+}
+
+// ---- State ----
+function example(){return{v:2,title:'The Hidden Ledger',mid:'the_hidden_ledger',
+ brief:'A Borgia bookkeeper hides a ledger of bribes in a strongbox under the arcade, watched by his guards. Take it before dawn. One of the boxes is a decoy.',
+ slot:'both',scene:'Firenze_Palazzo:Nighttime',start:{x:6,z:-6,lvl:'low'},prot:0,type:'steal',coins:800,xp:1500,frange:15,fsec:60,flost:10,
+ npcs:[{name:'Vault guard',c:'guard',r:'guard',x:3,z:6,rot:180,lvl:'low'},{name:'Brute',c:'brute',r:'guard',x:9,z:7,rot:180,lvl:'low'},
+       {name:'Night watchman',c:'civilian_male',r:'civilian',x:6,z:0,rot:90,lvl:'low'}],
+ chests:[{name:'Strongbox with the ledger',decoy:false,x:5,z:10,rot:180,lvl:'low'},{name:'Empty strongbox',decoy:true,x:10,z:12,rot:180,lvl:'low'}]}}
+// Start points of builder v1, by index, to read a saved v1 mission.
+const V1=[['Monteriggioni:Daytime',0,-10],['Monteriggioni:Daytime',-5,-15],['Monteriggioni:Nighttime',8,-6],['Firenze_Palazzo:Daytime',0,-6],['Firenze_Palazzo:Daytime',-6,-6],['Firenze_Palazzo:Nighttime',6,-6],['Firenze_SantaCroce:Sunny',0,-10],['Roma_Coloseum:Afternoon',0,-15],['Roma_Coloseum:Afternoon',0,-20],['Roma_Coloseum:Foggy',10,-10],['Forli:Dusk',-2,-40],['Forli:Dusk',0,55],['Forli:Dusk',25,-16],['Forli:Siege',10,-30]];
+function load(){
+ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===2&&s.npcs&&s.chests)return s}catch(e){}
+ try{const o=JSON.parse(localStorage.getItem(OLDKEY));if(o&&o.npcs){const p=V1[o.spawn]||V1[3];
+  return{...example(),title:o.title||'',mid:o.mid||'',brief:o.brief||'',slot:o.slot||'both',scene:sceneOf(o.scene)?o.scene:p[0],start:{x:p[1],z:p[2],lvl:'low'},prot:+o.prot||0,
+   type:TYPES.some(t=>t.k===o.type)?o.type:'assassinate',coins:o.coins??800,xp:o.xp??1500,npcs:o.npcs.map(n=>({...n,lvl:'low'})),chests:[]}}}catch(e){}
+ return example();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+const selItem=()=>sel.k==='you'?st.start:sel.k==='npc'?st.npcs[sel.i]:st.chests[sel.i];
+const selName=()=>sel.k==='you'?'You (start point)':selItem()?.name||'';
+
+// ---- Rules (same as the compiler) ----
+function checks(){
+ const out=[],t=type(),n=st.npcs,g=grid();
+ if(!st.title.trim())out.push('Give the mission a title.');
+ if(!/^[a-z0-9_]{3,40}$/.test(st.mid))out.push('Mission ID: 3 to 40 lower-case letters, numbers or _.');
+ if(/^story_/.test(st.mid))out.push("Mission ID must not start with story_: that name belongs to the game's own missions.");
+ const need=KEYROLE[t.k];
+ if(need&&!n.some(p=>p.r===need))out.push(`This mission needs at least one ${ROLES[need].l.toLowerCase()}.`);
+ if(t.k==='rescue'&&!n.some(p=>p.r==='prisoner'))out.push('Add a prisoner for the player to free.');
+ if(t.k==='follow'&&n.filter(p=>p.r==='target').length>1)out.push('Follow uses one target: only the first one is followed.');
+ if(t.k==='steal'&&!st.chests.some(c=>!c.decoy))out.push('Add at least one real chest (not a decoy).');
+ if(t.k==='steal'&&st.chests.length>6)out.push('More than 6 chests is a lot to search: the player gets one marker per chest.');
+ if(g&&!cell(st.start.x,st.start.z))out.push('Your start point is where nobody can stand. Select "You" and tap a street.');
+ n.forEach(p=>{
+  const c=ch(p.c);
+  if(ROLES[p.r].e&&!c.e)out.push(`${p.name}: a ${ROLES[p.r].l.toLowerCase()} must be a fighter (captain, guard, crossbowman or brute).`);
+  if(!ROLES[p.r].e&&c.e)out.push(`${p.name}: a ${ROLES[p.r].l.toLowerCase()} must be a townsperson, doctor or courtesan; fighters always attack.`);
+  if(!t.roles.includes(p.r))out.push(`${p.name}: "${ROLES[p.r].l}" isn't used in a ${t.l.toLowerCase()} mission.`);
+  if(g&&!cell(p.x,p.z))out.push(`${p.name} is where nobody can stand (inside a wall or outside the city). Select them and tap a street, roof or courtyard.`);
+ });
+ if(t.k==='steal')st.chests.forEach(c=>{if(g&&!cell(c.x,c.z))out.push(`${c.name} is where nobody can reach it. Select it and tap the map.`)});
+ if(n.length>12)out.push('More than 12 people can slow the game down on phones.');
+ if(t.k==='follow'&&(st.fsec<10||st.frange<5))out.push('Follow: use at least 5 m and 10 seconds.');
+ return out;
+}
+
+// ---- Mission JSON ----
+function mission(){
+ const t=type(),s=sceneOf(st.scene),[region,mood]=st.scene.split(':');
+ const y=(p,lift)=>{const h=heightOf(p);return h==null?0.5:r2(h+lift)};
+ const keyRole=KEYROLE[t.k],targets=st.npcs.filter(x=>x.r===keyRole);
+ const names=l=>l.map(x=>x.name).join(', ');
+ const objective={assassinate:`Assassinate ${names(targets)||'the target'}.`,
+  rescue:`Free ${names(st.npcs.filter(x=>x.r==='prisoner'))||'the prisoner'} by defeating the captors.`,
+  investigate:`Use Eagle Vision to find ${names(targets)||'the agent'} in the crowd.`,
+  talk:`Meet ${names(targets)||'your contact'}.`,
+  follow:`Follow ${targets[0]?.name||'the target'} without losing them.`,
+  steal:`Loot ${names(st.chests.filter(c=>!c.decoy))||'the chest'}${st.chests.some(c=>c.decoy)?' and avoid the decoys':''}.`}[t.k];
+ const m={missionId:st.mid,title:st.title.trim(),briefing:st.brief.trim(),objective,missionType:t.k,targetSlot:st.slot,
+  region,mood,scene:s.scene,locationName:s.loc,
+  playerSpawn:{x:st.start.x,y:y(st.start,0.1),z:st.start.z,rot:+st.prot},
+  npcs:st.npcs.map(x=>({name:x.name,character:x.c,guid:ch(x.c).g,role:x.r,isTarget:x.r===keyRole,x:x.x,y:y(x,0.1),z:x.z,rot:x.rot})),
+  rewards:{coins:+st.coins||0,xp:+st.xp||0}};
+ if(t.k==='steal')m.objects=st.chests.map(c=>({kind:'chest',name:c.name,decoy:!!c.decoy,x:c.x,y:y(c,0),z:c.z,rot:c.rot}));
+ if(t.k==='follow')m.follow={range:+st.frange,seconds:+st.fsec,lostSeconds:+st.flost};
+ return m;
+}
+
+// ---- Form ----
+function fillStatic(){
+ $('scene').innerHTML=SCENES.map(s=>`<option value="${s.id}">${esc(s.l)}${s.u?' (not tried in game yet)':''}</option>`).join('');
+ $('types').innerHTML=TYPES.map(t=>`<button type="button" class="type" data-t="${t.k}"><b>${esc(t.l)}${t.x?'<span class="tag">Experimental</span>':''}</b><small>${esc(t.d)}</small></button>`).join('');
+}
+function startOptions(){
+ const list=(STARTS[st.scene]||[]).map((p,i)=>({v:'s'+i,l:p[0],x:p[1],z:p[2],rot:p[3]}));
+ return [{v:'mid',l:'Middle of the city'},...list];
+}
+function renderForm(){
+ $('title').value=st.title;$('mid').value=st.mid;$('brief').value=st.brief;$('slot').value=st.slot;
+ $('scene').value=st.scene;
+ const opts=startOptions();
+ $('start').innerHTML=opts.map(o=>`<option value="${o.v}">${esc(o.l)}</option>`).join('')+'<option value="custom">Custom: select "You" and tap the map</option>';
+ $('start').value=st.startPick&&opts.some(o=>o.v===st.startPick)?st.startPick:'custom';
+ $('prot').value=String(st.prot);
+ document.querySelectorAll('.type').forEach(b=>b.classList.toggle('on',b.dataset.t===st.type));
+ $('followbox').hidden=st.type!=='follow';$('stealnote').hidden=st.type!=='steal';
+ $('frange').value=st.frange;$('fsec').value=st.fsec;$('flost').value=st.flost;
+ $('coins').value=st.coins;$('xp').value=st.xp;
+ const t=type();
+ $('addbar').innerHTML=t.roles.map(r=>`<button type="button" data-add="${r}">Add ${ROLES[r].l.toLowerCase()}</button>`).join('')+
+  (t.chests?'<button type="button" data-addchest="0">Add chest</button><button type="button" data-addchest="1">Add decoy chest</button>':'');
+ renderItems();
+}
+function levelSelect(p,id){
+ const c=cell(p.x,p.z);if(!c||c.kind!==3)return'';
+ return ` Level <select id="${id}" data-f="lvl" aria-label="Level"><option value="low"${p.lvl!=='roof'?' selected':''}>inside / under the roof</option><option value="roof"${p.lvl==='roof'?' selected':''}>on the roof</option></select>`;
+}
+function facesSelect(p,id){return`Faces <select id="${id}" data-f="rot" aria-label="Faces">${FACES.map(([v,l])=>`<option value="${v}"${+p.rot===v?' selected':''}>${l}</option>`).join('')}</select>`}
+function renderItems(){
+ const t=type(),g=grid();
+ const where=p=>{const w=whereText(p);return w?`<span class="where${cell(p.x,p.z)?'':' bad'}">${esc(w)}</span>`:''};
+ let h=`<div class="item${sel.k==='you'?' active':''}" data-k="you">
+  <button type="button" class="dot" data-sel="you" style="background:#fff;color:#111;border:2px solid #111" aria-label="Select yourself">You</button>
+  <b class="name" style="grid-column:2/-1">You (start point)</b>
+  <div class="pos">X <input type="number" step="0.5" id="yx" data-f="x" value="${st.start.x}" aria-label="Your X"> Z <input type="number" step="0.5" id="yz" data-f="z" value="${st.start.z}" aria-label="Your Z">${levelSelect(st.start,'ylvl')} ${where(st.start)}</div></div>`;
+ h+=st.npcs.map((p,i)=>{
+  const okChars=CHARS.filter(c=>c.e===ROLES[p.r].e);
+  return `<div class="item${sel.k==='npc'&&sel.i===i?' active':''}" data-k="npc" data-i="${i}">
+   <button type="button" class="dot" data-sel="npc:${i}" style="background:${ROLES[p.r].c}" aria-label="Select ${esc(p.name)}">${i+1}</button>
+   <input class="name" id="n${i}" data-f="name" value="${esc(p.name)}" aria-label="Name" maxlength="40">
+   <select id="r${i}" data-f="r" aria-label="Role">${t.roles.concat(t.roles.includes(p.r)?[]:[p.r]).map(r=>`<option value="${r}"${r===p.r?' selected':''}>${ROLES[r].l}</option>`).join('')}</select>
+   <select id="c${i}" data-f="c" aria-label="Character">${(okChars.some(c=>c.k===p.c)?okChars:CHARS).map(c=>`<option value="${c.k}"${c.k===p.c?' selected':''}>${esc(c.l)}</option>`).join('')}</select>
+   <button type="button" class="del" data-del="npc:${i}" aria-label="Remove ${esc(p.name)}">Remove</button>
+   <div class="pos">X <input type="number" step="0.5" id="x${i}" data-f="x" value="${p.x}" aria-label="X"> Z <input type="number" step="0.5" id="z${i}" data-f="z" value="${p.z}" aria-label="Z">
+    ${facesSelect(p,'o'+i)}${levelSelect(p,'l'+i)} ${where(p)}</div>
+  </div>`}).join('');
+ if(t.chests)h+=st.chests.map((c,i)=>`<div class="item${sel.k==='chest'&&sel.i===i?' active':''}" data-k="chest" data-i="${i}">
+   <button type="button" class="dot sq" data-sel="chest:${i}" style="background:${c.decoy?'#7d6a3a':'#d4a017'}" aria-label="Select ${esc(c.name)}">C${i+1}</button>
+   <input class="name" id="cn${i}" data-f="name" value="${esc(c.name)}" aria-label="Chest name" maxlength="40">
+   <select id="cd${i}" data-f="decoy" aria-label="Real or decoy"><option value="0"${c.decoy?'':' selected'}>Real chest</option><option value="1"${c.decoy?' selected':''}>Decoy (empty)</option></select>
+   <span></span>
+   <button type="button" class="del" data-del="chest:${i}" aria-label="Remove ${esc(c.name)}">Remove</button>
+   <div class="pos">X <input type="number" step="0.5" id="cx${i}" data-f="x" value="${c.x}" aria-label="X"> Z <input type="number" step="0.5" id="cz${i}" data-f="z" value="${c.z}" aria-label="Z">
+    ${facesSelect(c,'co'+i)}${levelSelect(c,'cl'+i)} ${where(c)}</div>
+  </div>`).join('');
+ $('items').innerHTML=h;
+ $('placing').innerHTML=`Tap the map to move: <b>${esc(selName())}</b>`;
+ const sc=sceneOf(st.scene);
+ $('startnote').textContent=sc.u?'This place has not been tried in game yet: test the mission once before sharing it.':(sc.scene==='Firenze_santacroce_Tutorial'?'Only the small area east of the church is walkable in this scene.':'');
+}
+
+// ---- Map ----
+const SVGW=600;
+function mapBounds(){const g=grid();if(g)return g.m.b;const r=DATA.maps[st.scene.split(':')[0]];return r?r.b:[-100,-100,100,100]}
+function fitView(all){
+ const b=mapBounds();
+ if(all){view={cx:(b[0]+b[2])/2,cz:(b[1]+b[3])/2,span:Math.max(b[2]-b[0],b[3]-b[1])};return}
+ const pts=[st.start,...st.npcs,...(type().chests?st.chests:[])];
+ const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z);
+ view={cx:(Math.min(...xs)+Math.max(...xs))/2,cz:(Math.min(...zs)+Math.max(...zs))/2,span:Math.max(40,Math.max(...xs)-Math.min(...xs)+20,Math.max(...zs)-Math.min(...zs)+20)};
+}
+function clampView(){const b=mapBounds(),max=Math.max(b[2]-b[0],b[3]-b[1])*1.15;view.span=Math.min(max,Math.max(12,view.span));
+ view.cx=Math.min(b[2],Math.max(b[0],view.cx));view.cz=Math.min(b[3],Math.max(b[1],view.cz))}
+const K=()=>SVGW/view.span,SX=x=>SVGW/2+(x-view.cx)*K(),SY=z=>SVGW/2-(z-view.cz)*K();
+let raf=0;function drawSoon(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderMap()})}
+function renderMap(){
+ clampView();
+ const k=K(),region=st.scene.split(':')[0],mp=DATA.maps[region],g=grid();let s='';
+ if(mp){const b=mp.b;s+=`<image href="${mp.img}" x="${SX(b[0])}" y="${SY(b[3])}" width="${(b[2]-b[0])*k}" height="${(b[3]-b[1])*k}" preserveAspectRatio="none" opacity=".95"/>`}
+ if(g&&$('showcells').checked){const b=g.m.b;s+=`<image class="cells" href="${g.url}" x="${SX(b[0])}" y="${SY(b[1]+g.h)}" width="${g.w*k}" height="${g.h*k}" preserveAspectRatio="none"/>`}
+ const step=view.span>250?50:view.span>90?20:view.span>35?10:5;
+ for(let v=Math.ceil((view.cx-view.span/2)/step)*step;v<=view.cx+view.span/2;v+=step)s+=`<line x1="${SX(v)}" y1="0" x2="${SX(v)}" y2="600" stroke="#fff" stroke-opacity=".08"/>`;
+ for(let v=Math.ceil((view.cz-view.span/2)/step)*step;v<=view.cz+view.span/2;v+=step)s+=`<line x1="0" y1="${SY(v)}" x2="600" y2="${SY(v)}" stroke="#fff" stroke-opacity=".08"/>`;
+ const R=Math.max(7,Math.min(14,k*1.2)),label=k>3;
+ const arrow=(x,z,rot,col)=>{const a=(+rot)*Math.PI/180;return`<line x1="${SX(x)}" y1="${SY(z)}" x2="${SX(x)+Math.sin(a)*(R+10)}" y2="${SY(z)-Math.cos(a)*(R+10)}" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`};
+ const txt=(x,z,t)=>label?`<text x="${SX(x)+R+5}" y="${SY(z)+4}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="12" font-family="Inter,sans-serif">${esc(t)}</text>`:'';
+ if(st.type==='follow'){const t=st.npcs.find(n=>n.r==='target');if(t)s+=`<circle cx="${SX(t.x)}" cy="${SY(t.z)}" r="${st.frange*k}" fill="#2f7ab8" fill-opacity=".12" stroke="#7fb6e6" stroke-dasharray="4 4"/>`}
+ if(type().chests)st.chests.forEach((c,i)=>{const on=sel.k==='chest'&&sel.i===i,col=c.decoy?'#7d6a3a':'#d4a017';
+  s+=`<g data-sel="chest:${i}" style="cursor:pointer"><rect x="${SX(c.x)-R}" y="${SY(c.z)-R*.75}" width="${R*2}" height="${R*1.5}" rx="3" fill="${col}" stroke="${on?'#fff':'#000'}" stroke-width="${on?3:1.5}"/><text x="${SX(c.x)}" y="${SY(c.z)+4}" text-anchor="middle" fill="#000" font-size="11" font-weight="700" font-family="Inter,sans-serif">C${i+1}</text></g>`+txt(c.x,c.z,c.name+(c.decoy?' (decoy)':''))});
+ st.npcs.forEach((n,i)=>{const c=ROLES[n.r].c,on=sel.k==='npc'&&sel.i===i;
+  s+=arrow(n.x,n.z,n.rot,c)+`<g data-sel="npc:${i}" style="cursor:pointer"><circle cx="${SX(n.x)}" cy="${SY(n.z)}" r="${on?R+2:R}" fill="${c}" stroke="${on?'#fff':'#000'}" stroke-width="${on?3:1.5}"/>`+
+  `<text x="${SX(n.x)}" y="${SY(n.z)+4}" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="Inter,sans-serif">${i+1}</text></g>`+txt(n.x,n.z,n.name)});
+ const P=st.start,on=sel.k==='you';
+ s+=arrow(P.x,P.z,st.prot,'#fff')+`<g data-sel="you" style="cursor:pointer"><circle cx="${SX(P.x)}" cy="${SY(P.z)}" r="${on?R+3:R+1}" fill="#fff" stroke="${on?'#c81d36':'#000'}" stroke-width="${on?4:2}"/><text x="${SX(P.x)}" y="${SY(P.z)+4}" text-anchor="middle" fill="#000" font-size="10" font-weight="700" font-family="Inter,sans-serif">YOU</text></g>`;
+ s+=`<text x="10" y="590" fill="#fff" fill-opacity=".7" font-size="12" font-family="Inter,sans-serif">Grid ${step} m · north is up</text>`;
+ if(!g)s+=`<text x="300" y="30" text-anchor="middle" fill="#fff" font-size="14" font-family="Inter,sans-serif">Loading walkable ground…</text>`;
+ $('map').innerHTML=s;
+ $('maptitle').textContent=`Map · ${sceneOf(st.scene).l}`;
+}
+function renderOut(){
+ const c=checks();
+ $('checks').innerHTML=c.length?c.map(x=>`<li class="bad">${esc(x)}</li>`).join(''):'<li class="good">Ready: this mission follows every rule the game checks.</li>';
+ $('out').textContent=JSON.stringify(mission(),null,2);
+}
+function all(){renderForm();renderMap();renderOut();save()}
+function light(){renderMap();renderOut();save()}
+
+// ---- Placing ----
+// Free walkable spot near (x,z), away from everyone already placed.
+function freeSpot(x,z){
+ const taken=[st.start,...st.npcs,...st.chests];
+ for(let r=0;r<12;r++)for(let a=0;a<8;a++){const px=x+Math.cos(a*Math.PI/4)*r*1.5,pz=z+Math.sin(a*Math.PI/4)*r*1.5;
+  const p=snap(px,pz,2);if(p&&cell(p.x,p.z)?.kind!==2&&!taken.some(t=>Math.hypot(t.x-p.x,t.z-p.z)<1.5))return{x:r1(p.x),z:r1(p.z)}}
+ return{x:r1(x),z:r1(z)};
+}
+function ahead(d){const a=(+st.prot)*Math.PI/180;return[st.start.x+Math.sin(a)*d,st.start.z+Math.cos(a)*d]}
+function placeNew(r){
+ const c0=CHARS.find(k=>k.e===ROLES[r].e&&(r!=='informant'||k.k==='doctor')&&(r!=='target'||k.k==='captain')&&(r!=='suspect'||k.k==='guard'));
+ const p=freeSpot(...ahead(10));
+ st.npcs.push({name:`${ROLES[r].l} ${st.npcs.filter(n=>n.r===r).length+1}`,c:c0.k,r,x:p.x,z:p.z,rot:180,lvl:'low'});
+ sel={k:'npc',i:st.npcs.length-1};all();
+}
+function placeChest(decoy){
+ const p=freeSpot(...ahead(14));
+ st.chests.push({name:decoy?`Decoy chest ${st.chests.filter(c=>c.decoy).length+1}`:(st.chests.some(c=>!c.decoy)?`Chest ${st.chests.length+1}`:'Chest with the key'),decoy,x:p.x,z:p.z,rot:180,lvl:'low'});
+ sel={k:'chest',i:st.chests.length-1};all();
+}
+function retype(k){
+ st.type=k;const t=type();
+ const conv={target:{investigate:'suspect',talk:'informant',rescue:'guard',steal:'guard'},suspect:{assassinate:'target',follow:'target',talk:'informant',rescue:'guard',steal:'guard'},
+  informant:{assassinate:'civilian',follow:'civilian',investigate:'civilian',rescue:'prisoner',steal:'civilian'},prisoner:{assassinate:'civilian',follow:'civilian',investigate:'civilian',talk:'informant',steal:'civilian'}};
+ st.npcs.forEach(n=>{if(!t.roles.includes(n.r)){const r=conv[n.r]?.[k]||'civilian';n.r=r;if(ROLES[r].e!==ch(n.c).e)n.c=ROLES[r].e?'guard':(r==='informant'?'doctor':'civilian_male')}});
+ if(sel.k==='chest'&&!t.chests)sel={k:'you'};
+ if(t.chests&&!st.chests.some(c=>!c.decoy)){placeChest(false);return}
+ const key={assassinate:'target',follow:'target',investigate:'suspect',talk:'informant',rescue:'prisoner'}[k];
+ if(key&&!st.npcs.some(n=>n.r===key)){
+  const fighter=ROLES[key].e,pool=st.npcs.filter(n=>ch(n.c).e===fighter&&n.r!==key);
+  const pick=pool.find(n=>n.c==='captain'||n.c==='doctor')||pool[0];
+  if(pick){pick.r=key;sel={k:'npc',i:st.npcs.indexOf(pick)}}else{placeNew(key);return}
+ }
+ all();
+}
+function moveSelected(x,z){
+ const p=snap(x,z,4);
+ if(!p){$('readout').textContent='Nobody can stand there (inside a wall or outside the city). Tap a street, roof or courtyard.';return}
+ const it=selItem();if(!it)return;it.x=r1(p.x);it.z=r1(p.z);
+ const c=cell(it.x,it.z);if(c&&c.kind!==3)it.lvl='low';
+ if(sel.k==='you')st.startPick='custom';
+ renderForm();light();
+}
+async function useScene(id,keepPick){
+ st.scene=id;const g=await loadGrid(sceneOf(id).scene);
+ if(!keepPick){
+  const first=(STARTS[id]||[])[0];
+  const p=first?snap(first[1],first[2],6,g):null;
+  if(p){st.start={x:p.x,z:p.z,lvl:'low'};st.prot=first[3];st.startPick='s0'}else{st.start={...middle(g),lvl:'low'};st.prot=0;st.startPick='mid'}
+  // Keep people and chests in the same places relative to you.
+  const all=[...st.npcs,...st.chests];all.forEach(n=>{const q=freeSpot(st.start.x+(n.dx??0),st.start.z+(n.dz??8));n.x=q.x;n.z=q.z;delete n.dx;delete n.dz});
+  fitView(false);
+ }
+ all();
+}
+
+// ---- Events ----
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t)return retype(b.dataset.t);
+ if(b.dataset.add)return placeNew(b.dataset.add);
+ if(b.dataset.addchest!==undefined)return placeChest(b.dataset.addchest==='1');
+ if(b.dataset.del){const[k,i]=b.dataset.del.split(':');(k==='npc'?st.npcs:st.chests).splice(+i,1);sel={k:'you'};return all()}
+ if(b.dataset.sel){const[k,i]=b.dataset.sel.split(':');sel=k==='you'?{k}:{k,i:+i};renderItems();return renderMap()}
+});
+function rowItem(el){const row=el.closest('.item');if(!row)return null;const k=row.dataset.k,i=+row.dataset.i;return{k,i,p:k==='you'?st.start:k==='npc'?st.npcs[i]:st.chests[i]}}
+$('items').addEventListener('input',e=>{
+ const f=e.target.dataset.f,r=rowItem(e.target);if(!f||!r)return;
+ if(f==='name')r.p.name=e.target.value||'Unnamed';
+ else if(f==='x'||f==='z'){const v=parseFloat(e.target.value);if(!isNaN(v)){r.p[f]=v;if(r.k==='you')st.startPick='custom'}}
+ else return;
+ sel=r.k==='you'?{k:'you'}:{k:r.k,i:r.i};light();
+});
+$('items').addEventListener('change',e=>{
+ const f=e.target.dataset.f,r=rowItem(e.target);if(!f||!r)return;const p=r.p;
+ sel=r.k==='you'?{k:'you'}:{k:r.k,i:r.i};
+ if(f==='r'){p.r=e.target.value;if(ROLES[p.r].e!==ch(p.c).e)p.c=ROLES[p.r].e?'guard':'civilian_male'}
+ else if(f==='c')p.c=e.target.value;
+ else if(f==='rot')p.rot=+e.target.value;
+ else if(f==='lvl')p.lvl=e.target.value;
+ else if(f==='decoy')p.decoy=e.target.value==='1';
+ else if(f==='x'||f==='z'){renderItems();return light()}
+ all();
+});
+// Map: drag pans, pinch or wheel zooms, a tap places or selects.
+const svg=$('map'),ptrs=new Map();let drag=null;
+const toWorld=(cx,cy)=>{const r=svg.getBoundingClientRect(),vx=(cx-r.left)*SVGW/r.width,vy=(cy-r.top)*SVGW/r.height;return{x:view.cx+(vx-SVGW/2)/K(),z:view.cz-(vy-SVGW/2)/K()}};
+function zoomAt(f,cx,cy){const w=toWorld(cx,cy);view.span*=f;clampView();const w2=toWorld(cx,cy);view.cx+=w.x-w2.x;view.cz+=w.z-w2.z;drawSoon()}
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ drag={x:e.clientX,y:e.clientY,moved:false,cx:view.cx,cz:view.cz,pinch:ptrs.size===2?{d:dist(),span:view.span}:null,target:e.target.closest('[data-sel]')}});
+const dist=()=>{const[a,b]=[...ptrs.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+svg.addEventListener('pointermove',e=>{
+ const w=toWorld(e.clientX,e.clientY),c=cell(w.x,w.z);
+ $('readout').textContent=`x ${r1(w.x)}  z ${r1(w.z)}  ·  `+(grid()?(c?(c.kind===3?`floor ${r1(c.lo)} m, roof ${r1(c.hi)} m (covered)`:`${c.kind===2?'raised':'street'}, ${r1(c.lo)} m`):'nobody can stand here'):'');
+ if(!drag||!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===2){if(!drag.pinch)drag.pinch={d:dist(),span:view.span};view.span=drag.pinch.span*drag.pinch.d/Math.max(1,dist());drag.moved=true;return drawSoon()}
+ const r=svg.getBoundingClientRect(),dx=(e.clientX-drag.x)*SVGW/r.width,dy=(e.clientY-drag.y)*SVGW/r.height;
+ if(Math.hypot(dx,dy)>6)drag.moved=true;
+ if(drag.moved){view.cx=drag.cx-dx/K();view.cz=drag.cz+dy/K();drawSoon()}
+});
+svg.addEventListener('pointerup',e=>{
+ ptrs.delete(e.pointerId);if(!drag)return;
+ if(!drag.moved&&ptrs.size===0){
+  if(drag.target){const[k,i]=drag.target.dataset.sel.split(':');sel=k==='you'?{k}:{k,i:+i};renderItems();renderMap()}
+  else{const w=toWorld(e.clientX,e.clientY);moveSelected(w.x,w.z)}
+ }
+ if(ptrs.size===0)drag=null;
+});
+svg.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);if(!ptrs.size)drag=null});
+svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY>0?1.2:1/1.2,e.clientX,e.clientY)},{passive:false});
+$('zin').addEventListener('click',()=>{view.span/=1.5;drawSoon()});
+$('zout').addEventListener('click',()=>{view.span*=1.5;drawSoon()});
+$('zfit').addEventListener('click',()=>{fitView(false);drawSoon()});
+$('zall').addEventListener('click',()=>{fitView(true);drawSoon()});
+$('showcells').addEventListener('change',drawSoon);
+
+$('title').addEventListener('input',e=>{st.title=e.target.value;if(!idTouched){st.mid=slug(st.title);$('mid').value=st.mid}light()});
+$('mid').addEventListener('input',e=>{idTouched=true;st.mid=e.target.value.trim();light()});
+$('brief').addEventListener('input',e=>{st.brief=e.target.value;light()});
+$('slot').addEventListener('change',e=>{st.slot=e.target.value;light()});
+$('scene').addEventListener('change',e=>{
+ // Remember where everyone stands relative to you.
+ [...st.npcs,...st.chests].forEach(n=>{n.dx=n.x-st.start.x;n.dz=n.z-st.start.z});
+ useScene(e.target.value,false);
+});
+$('start').addEventListener('change',e=>{
+ const v=e.target.value;if(v==='custom'){sel={k:'you'};st.startPick='custom';return all()}
+ const o=startOptions().find(o=>o.v===v);const p=v==='mid'?middle():snap(o.x,o.z,6);
+ if(!p)return;
+ const dx=p.x-st.start.x,dz=p.z-st.start.z;
+ st.start={x:p.x,z:p.z,lvl:'low'};if(o.rot!=null)st.prot=o.rot;st.startPick=v;
+ [...st.npcs,...st.chests].forEach(n=>{const q=freeSpot(n.x+dx,n.z+dz);n.x=q.x;n.z=q.z});
+ fitView(false);all();
+});
+$('prot').addEventListener('change',e=>{st.prot=+e.target.value;light()});
+['frange','fsec','flost','coins','xp'].forEach(id=>$(id).addEventListener('input',e=>{st[id]=+e.target.value;light()}));
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copymsg').textContent='Copied. Paste it into a file named '+st.mid+'.json.'}catch(err){$('copymsg').textContent='Copy was blocked here: select the text below and copy it by hand.'}});
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+if(framed)$('dl').hidden=true;
+$('dl').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('out').textContent],{type:'application/json'}));a.download=st.mid+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('openbtn').addEventListener('click',()=>$('load').click());
+$('load').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const m=JSON.parse(await f.text());const key=`${m.region}:${m.mood}`;
+  const sc=sceneOf(key)?key:st.scene;const g=await loadGrid(sceneOf(sc).scene);
+  // Pick the level (floor or roof) whose height is closest to the file's y.
+  const lvl=(x,z,y)=>{const c=cell(x,z,g);return c&&c.kind===3&&y!=null&&Math.abs(y-c.hi)<Math.abs(y-c.lo)?'roof':'low'};
+  const tk=TYPES.some(t=>t.k===m.missionType)?m.missionType:(m.objectiveKind==='Interaction'?'talk':'assassinate');
+  const list=(m.npcs||m.targets||[]).map(n=>{const c=n.character&&ch(n.character)?n.character:(CHARS.find(c=>c.g===n.guid)||ch('guard')).k;
+   const r=n.role&&ROLES[n.role]?n.role:(n.isTarget===false?(ch(c).e?'guard':'civilian'):'target');
+   return{name:String(n.name||'Person'),c,r,x:+n.x||0,z:+n.z||0,rot:+n.rot||180,lvl:lvl(+n.x,+n.z,n.y)}});
+  const chests=(m.objects||[]).filter(o=>(o.kind||'chest')==='chest').map(o=>({name:String(o.name||'Chest'),decoy:!!o.decoy,x:+o.x||0,z:+o.z||0,rot:+o.rot||180,lvl:lvl(+o.x,+o.z,o.y)}));
+  const ps=m.playerSpawn||{};
+  st={v:2,title:String(m.title||m.missionId||''),mid:String(m.missionId||''),brief:String(m.briefing||''),slot:['both','story_0015','story_crows_01'].includes(m.targetSlot)?m.targetSlot:'both',
+   scene:sc,start:{x:+ps.x||0,z:+ps.z||0,lvl:lvl(+ps.x,+ps.z,ps.y)},startPick:'custom',prot:+(ps.rot??0),type:tk,coins:+(m.rewards?.coins??800),xp:+(m.rewards?.xp??1500),
+   frange:+(m.follow?.range??15),fsec:+(m.follow?.seconds??60),flost:+(m.follow?.lostSeconds??10),npcs:list,chests};
+  idTouched=true;sel={k:'you'};fitView(false);all();$('copymsg').textContent='Opened '+f.name+'.';
+ }catch(err){$('copymsg').textContent='That file is not a mission JSON.'}
+ e.target.value='';
+});
+$('reset').addEventListener('click',()=>{st=example();idTouched=false;sel={k:'you'};useScene(st.scene,true).then(()=>{fitView(false);all()});$('copymsg').textContent='Back to the example mission.'});
+
+fillStatic();st=load();if(!sceneOf(st.scene))st.scene=example().scene;idTouched=st.mid!==slug(st.title);
+fitView(false);all();
+if(typeof DecompressionStream==='undefined'){$('readout').textContent='This browser cannot read the walkable-ground data: update it to get heights and checks.'}
+else loadGrid(sceneOf(st.scene).scene).then(()=>all()).catch(()=>{$('readout').textContent='Could not read the walkable-ground data.'});
+}
+</script>
+</body>
+</html>
