@@ -29,10 +29,10 @@ CACHE = "assets/bin/Data/Managed/SharedBaseLib.dll"
 # NetworkDataStore..ctor passes true into SharedNetworkDataStore's signature flag.
 SIGNATURE_OLD = bytes.fromhex("02031728ee4b0006")
 SIGNATURE_NEW = bytes.fromhex("02031628ee4b0006")
-# LicenseCheckAndroid.StartLicenseCheck calls the base (which already succeeds) and then Play.
-# Return immediately after that base call.
-LICENSE_OLD = bytes.fromhex("020328761d000628")
-LICENSE_NEW = bytes.fromhex("020328761d00062a")
+# LicenseCheckAndroid.StartLicenseCheck (return after the base call) and custom mission titles are IL edits
+# done by title_patch/ (Mono.Cecil) after the byte patches below.
+TITLE_PATCH = OUT_DIR / "title_patch"
+MANAGED = ROOT / "work" / "apk" / "assets" / "bin" / "Data" / "Managed"  # mscorlib / AcierProtocol for Cecil
 # Skip the compressed-file CRC check. Recompression cannot reproduce Ubisoft's bytes,
 # and a mismatch is reported as startup error 6007.
 CRC_OLD = bytes.fromhex("027b2a6800046fb425000a027b296800043b3d000000")
@@ -69,12 +69,23 @@ def replace_unique(data: bytearray, old: bytes, new: bytes, label: str) -> None:
 def patch_dll(data: bytes) -> bytes:
     data = bytearray(data)
     replace_unique(data, SIGNATURE_OLD, SIGNATURE_NEW, "signature call site")
-    replace_unique(data, LICENSE_OLD, LICENSE_NEW, "license call site")
     replace_unique(data, CRC_OLD, CRC_NEW, "bundle crc check")
     replace_unique(data, RENDER_OLD, RENDER_NEW, "camera rendering path")
     replace_unique(data, TEXTURE_OLD, TEXTURE_NEW, "texture format override")
     replace_unique(data, DOWNLOAD_OLD, DOWNLOAD_NEW, "scene bundles download bypass")
-    return bytes(data)
+    return il_patch(bytes(data))
+
+
+def il_patch(data: bytes) -> bytes:
+    import os
+    import tempfile
+    env = {**os.environ, "DOTNET_ROLL_FORWARD": "Major"}
+    subprocess.check_call(["dotnet", "build", "-c", "Release", "-v", "q", str(TITLE_PATCH)], env=env)
+    with tempfile.TemporaryDirectory() as tmp:
+        src, out = Path(tmp) / "in.dll", Path(tmp) / "out.dll"
+        src.write_bytes(data)
+        subprocess.check_call(["dotnet", str(TITLE_PATCH / "bin/Release/net10.0/TitlePatch.dll"), str(src), str(out), str(MANAGED)], env=env)
+        return out.read_bytes()
 
 
 def patch_cache(data: bytes) -> bytes:

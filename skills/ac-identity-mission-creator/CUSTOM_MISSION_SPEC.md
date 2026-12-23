@@ -18,6 +18,11 @@ classes in `Assembly-CSharp.dll`.
 | `mood` | string | yes | See "Scenes". |
 | `playerSpawn` | object | yes | `x`, `y`, `z` in metres and `rot` in degrees. Use a listed start point. |
 | `npcs` | array | yes | The people. See "People". |
+| `restrictedAreas` | array | no | Restricted zones. See "Restricted zones and paths". |
+| `paths` | array | no | Patrol routes ("path sticks"). See "Restricted zones and paths". |
+| `objects` | array | no | Chests and documents to steal. See "Objective list". |
+| `objectives` | array | no | Several objectives in stages (kill 2, steal, pickpocket...). See "Objective list". Replaces the single `missionType` objective. |
+| `nextMission` | string | no | `missionId` of an uploaded mission that becomes the active one when this one is won (mission linking). |
 | `follow` | object | follow only | `range` (m, default 15), `seconds` (default 60), `lostSeconds` (default 10). |
 | `rewards` | object | no | `coins` (default 800) and `xp` (default 1500). |
 | `objectiveTextId` | integer | no | Overrides the game's built-in objective line (a localisation id). Leave it out. |
@@ -32,7 +37,53 @@ classes in `Assembly-CSharp.dll`.
 | `role` | string | `target`, `suspect`, `guard`, `prisoner`, `informant` or `civilian`. |
 | `x`, `y`, `z` | number | Position in metres. `y` is the ground height of the start point. |
 | `rot` | number | Facing in degrees: 0 forward, 90 right, 180 toward the start, -90 left. |
+| `path` | string | no | The `id` of a path this person walks. Everyone with the same `path` walks it together, as one group. |
+| `pathLeader` | boolean | no | The person the path is attached to: leads the group (first in the formation). |
 | `guid`, `isTarget` | | Written by the builder for the older .NET tool. The app reads `character` and `role`. |
+
+### Restricted zones and paths
+
+`restrictedAreas[]`: `name`, `y` (optional, only places the node) and
+`points` (at least 3 corners in order, each `x` and `z`). A zone is a column:
+the game tests only x and z (`MissionArea` corners are `Vector2`), so it covers
+every floor and roof inside the outline. This is the game's own restricted area
+(`MissionAreaContent`, type `Restricted`, red on the mini map). How it plays
+(`PlayerAlertLevel`): while you are inside, every guard that has noticed you
+(awareness Low/High/Alarmed, within detection range) raises your notoriety at
+its `RestrictedArea` rate, and one at over 0.9 goes straight to Alarmed. At full
+notoriety you are Exposed: every guard within detection range is Alarmed and
+attacks, inside the zone or not, until you break line of sight and it drains.
+Guards far away do not come running.
+
+`paths[]`: `id` (referenced by `npcs[].path`), `name`, `points` (in walking
+order, each `x`, `y`, `z` and an optional `wait` in seconds), `loop` (`true`:
+round and round, the default; `false`: there and back) and `speed` (`walk`,
+the default, or `run`). A path nobody walks is left out. Untested in game so
+far: check that every point is on ground the game can walk.
+
+### Objective list
+
+`objects[]`: `name`, `kind` (`chest`, the only one), `x`, `y`, `z`, `rot`.
+Anywhere: ground, a bench, a roof. Put maps or info to find in a chest. The
+game's Codex object hangs the mission on loading, so `codex` becomes a chest.
+
+`objectives[]`: `type`, `targets` and `stage` (default 1). Targets are
+indexes into `npcs` / `objects` (0 = first) or names.
+
+| `type` | Targets | In game |
+|---|---|---|
+| `kill` | enemies (captain, guard, crossbow, brute) | ObjectiveKill: all of them die ("kill 2"). |
+| `loot` | objects | ObjectiveLoot: open the chest / take the document. |
+| `talk` | anyone | ObjectiveStayInRangeMobile: walk up to the person (within 2.5 m); done 2 s later. One objective per person. |
+| `pickpocket` | anyone | The same walk-up. The game has no pickpocket objective, and its interaction objective only works on doctor-type NPCs (and only when you need healing). |
+
+Objectives run one at a time, by `stage` and then list order: the compiler
+gives each objective its own stage, because the game's tracker ticks a stage
+only once all of it is done (each objective has `ActivateAtId` 7000 + stage,
+the one before ends with `OnSuccessId` 7000 + stage, the last with -2:
+mission won). Objective ids
+are 6001 on. There are no explosives: the game's bombs are player skills, not
+mission objects.
 
 ### Older files
 
@@ -131,4 +182,13 @@ The compiler writes the same structure as the server's own story missions:
   optional 24-hour `ObjectiveTimerContent` (ID 4).
 - Children: `PlayerSpawn` (ID 1), then one node per person, with a formation
   (ID `100x + 1000`) and an NPC spawn (ID `101`, `102`, … in file order).
+- People on a path share one node instead: the leader's formation (patrol
+  `Circeling` for a loop, else `BackAndForth`, radius 2 m), every member's NPC
+  spawn, and a `MissionWaypointContent` (8) child per point (IDs 5001, …).
+  `Patrol.WarpPatrolAndMembers` takes the NPC spawns on the formation's own node;
+  `MissionFormationBase.ScanForWaypoints` takes the waypoint children.
+- A restricted zone is a `MissionAreaContent` (11, type `Restricted`, IDs
+  3001, …) node with a `MissionAreaNodeContent` (1) child per corner (IDs 4001, …).
+  Node positions are world space (`MissionLoader.BuildTreeInternal` sets the
+  position before parenting).
 - `MissionGoals`: one objective goal (ID 1, objective 3) with the target count.

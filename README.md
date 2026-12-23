@@ -282,6 +282,7 @@ Custom missions are automatically compiled into Google Protobuf binaries on-devi
 1. **Contracts (`story_0015`)**: Tap **Contracts** in the game's main menu.
 2. **Italy — A Murder of Crows (`story_crows_01`)**: Tap **Italy** on the Animus map and enter Mission 1.
 Your custom mission loads and plays immediately in either location!
+The patched game shows your mission's `title` there instead of the original name (Italy mission 1 no longer reads "The Corrupted"): the server writes it to `/sdcard/ACIdentity/custom_missions/title_<slot>.txt` and `offline/title_patch` (Mono.Cecil, run by `patch_apk.py`) makes the game read it. Briefing text and hint still come from the game.
 
 ### 3. Building a Mission (no coding needed)
 **Option A: Mission Builder page (easiest).** Open [`skills/ac-identity-mission-creator/mission_builder.html`](skills/ac-identity-mission-creator/mission_builder.html) in any browser (it is also included in the package the app exports). Everything is picked from lists:

@@ -478,7 +478,8 @@ class _ServerScreenState extends State<ServerScreen>
   Future<void> _checkAndPromptStoragePermission() async {
     try {
       // If cache is already installed, skip storage permission prompt completely
-      if (_cacheStatus != null && (_cacheStatus!['installed'] as bool? ?? false)) {
+      if (_cacheStatus != null &&
+          (_cacheStatus!['installed'] as bool? ?? false)) {
         return;
       }
       final status = await _gameChannel.invokeMapMethod<String, dynamic>(
@@ -696,6 +697,8 @@ class _ServerScreenState extends State<ServerScreen>
       if (changed) {
         await _saveGameAccessState();
         if (mounted) setState(() {});
+      } else {
+        await _syncSlotTitles();
       }
     } catch (_) {}
   }
@@ -757,7 +760,23 @@ class _ServerScreenState extends State<ServerScreen>
     );
   }
 
+  /// The patched game (offline/title_patch) shows title_<slot>.txt instead of its own mission name; the active
+  /// custom mission plays in both slots, so both show its title. Empty files bring back the game's own names.
+  Future<void> _syncSlotTitles() async {
+    final active = _gameState.customMissions[_gameState.activeCustomMissionId];
+    final title = (active?['title'] as String?)?.trim() ?? '';
+    for (final slot in const ['story_0015', 'story_crows_01']) {
+      try {
+        await _gameChannel.invokeMethod('saveCustomMission', {
+          'filename': 'title_$slot.txt',
+          'text': title,
+        });
+      } catch (_) {}
+    }
+  }
+
   Future<void> _saveGameAccessState() async {
+    await _syncSlotTitles();
     final jsonStr = const JsonEncoder.withIndent('  ')
         .convert(_gameState.toJson());
     try {
@@ -1171,6 +1190,26 @@ class _ServerScreenState extends State<ServerScreen>
               _gameState.unlockedCampaigns.add('campaign_2');
             } else if (mid == 'story_crows_10') {
               _gameState.unlockedCampaigns.add('campaign_3');
+            }
+          }
+          // Mission linking: a won custom mission with "nextMission" makes
+          // that mission the active one (served on the next OpenMission).
+          final current = _gameState.activeCustomMissionId;
+          final next = _gameState.customMissions[current]?['nextMission']
+              ?.toString();
+          if (current != null && next != null && next.isNotEmpty) {
+            if (endMissionWon(bodyBytes) != true) {
+              await _log('Mission "$current" not won: staying on it.');
+            } else if (_gameState.customMissions.containsKey(next)) {
+              _gameState.activeCustomMissionId = next;
+              _gameState.unlockedMissions.add(next);
+              await _log(
+                'Mission "$current" won: next mission "$next" is now active.',
+              );
+            } else {
+              await _log(
+                'Mission "$current" links to "$next", which is not uploaded.',
+              );
             }
           }
           await _saveGameAccessState();
@@ -1882,7 +1921,11 @@ class _ServerScreenState extends State<ServerScreen>
                   Navigator.pop(ctx);
                   _refreshCacheStatus(forceScan: true);
                 },
-                icon: const Icon(Icons.search, size: 16, color: Color(0xFF00E676)),
+                icon: const Icon(
+                  Icons.search,
+                  size: 16,
+                  color: Color(0xFF00E676),
+                ),
                 label: const Text(
                   'Scan Storage for Cache Source',
                   style: TextStyle(color: Color(0xFF00E676), fontSize: 12),

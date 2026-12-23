@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Mono.Cecil as shipped with the ilspycmd dotnet tool (no extra download) -->
+    <Reference Include="Mono.Cecil">
+      <HintPath>$(HOME)/.dotnet/tools/.store/ilspycmd/11.2.0.10050/ilspycmd.any/11.2.0.10050/tools/net10.0/any/Mono.Cecil.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>
