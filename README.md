@@ -8,6 +8,19 @@ A comprehensive preservation and offline emulation project for **Assassin's Cree
 
 ---
 
+## 📥 Download
+
+You need both the APKs and the game data:
+
+| What | Where |
+| :--- | :--- |
+| **APKs** (game + companion server) | **[Latest release on GitHub](https://github.com/ChinmayaGit/AC_Identity-Rebuild/releases/latest)**: `ACIdentity_32bit.zip` for most phones, `ACIdentity_64bit_armbat.zip` for [64-bit-only phones](#64-bit-only-phones-armbat) |
+| **Game data** (`GameData_Cache.zip`, 717 MB) | **[Download from MediaFire](https://www.mediafire.com/file/u0atn9fgtnm7ycw/GameData_Cache.zip/file)** |
+
+Then follow [Installation & Setup](#installation--setup).
+
+---
+
 ## 📌 Roadmap & Pending Tasks
 
 The following major roadmap milestones are currently pending and under active planning / progress:
@@ -226,14 +239,13 @@ Accessible via the **"Missions & Unlocks"** button:
 
 ### Single-Device Offline Play (Recommended)
 
-1. **Install Both APKs**:
+1. **Install Both APKs**: download `ACIdentity_32bit.zip` from the [latest release](https://github.com/ChinmayaGit/AC_Identity-Rebuild/releases/latest), unzip it and install both APKs on the phone, or over USB from the unzipped folder:
    ```bash
-   adb install -r AC_Identity_Offline_Release/ACIdentity_CompanionServer.apk
-   adb install -r AC_Identity_Offline_Release/ACIdentity_Game.apk
+   adb install -r ACIdentity_CompanionServer.apk
+   adb install -r ACIdentity_Game.apk
    ```
 
-2. **Copy Game Cache**:
-   Ensure game cache assets are located in:
+2. **Install the Game Data**: download [`GameData_Cache.zip`](https://www.mediafire.com/file/u0atn9fgtnm7ycw/GameData_Cache.zip/file) to the phone's Download folder, open **AC Identity Server**, allow **All Files Access** and tap **⚡ 1-Tap Install**. It copies the files to:
    `/sdcard/Android/data/com.ubisoft.assassinscreed.identity/files/cache/`
 
 3. **Launch & Play**:
@@ -259,7 +271,7 @@ Needs **Android 12 or newer**.
 
 1. **Install** armbat nightly and `ACIdentity_CompanionServer.apk` normally.
 2. **Add only the game to armbat**: import `ACIdentity_Game.apk` in armbat. The server must **not** go into armbat.
-3. **Install the cache**: put `GameData_Cache.zip` in the phone's Download folder, open **AC Identity Server**, allow **All Files Access** and tap **⚡ 1-Tap Install**. The server sees the game is in armbat and copies the cache to `/sdcard/armbat/android/data/com.ubisoft.assassinscreed.identity/files/cache/`.
+3. **Install the cache**: download [`GameData_Cache.zip`](https://www.mediafire.com/file/u0atn9fgtnm7ycw/GameData_Cache.zip/file) to the phone's Download folder, open **AC Identity Server**, allow **All Files Access** and tap **⚡ 1-Tap Install**. The server sees the game is in armbat and copies the cache to `/sdcard/armbat/android/data/com.ubisoft.assassinscreed.identity/files/cache/`.
 4. **Play**: tap **Launch Game**; the server opens the game in armbat. Press **Back** on the Google Play Games popup.
 
 **To reduce lag:** long-press the game in armbat → **Settings** → **Screen size: 720** and **Refresh rate: 60 Hz**. In armbat's main settings, turn **Widescreen** and **Post-processing** off. Set the game's graphics to **Low**. Don't play while charging: the phone gets hot and slows down.

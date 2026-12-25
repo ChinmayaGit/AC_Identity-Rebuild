@@ -1,0 +1,14 @@
+Assassin's Creed Identity - Offline: downloads
+
+Game data (GameData_Cache.zip, 717 MB, required to play):
+https://www.mediafire.com/file/u0atn9fgtnm7ycw/GameData_Cache.zip/file
+
+APKs (latest release):
+https://github.com/ChinmayaGit/AC_Identity-Rebuild/releases/latest
+
+Install:
+1. Install ACIdentity_CompanionServer.apk and ACIdentity_Game.apk.
+   64-bit-only phones: add the game to armbat instead (see the README).
+2. Put GameData_Cache.zip in the phone's Download folder. Do not unzip it.
+3. Open "AC Identity Server", allow All Files Access and tap "1-Tap Install".
+4. When the game cache shows as ready, tap "Launch Game".
